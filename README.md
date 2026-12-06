@@ -29,7 +29,7 @@ pip install "resume-kit[all]" && playwright install chromium
 From source:
 
 ```bash
-git clone https://github.com/<you>/resume-kit && cd resume-kit
+git clone https://github.com/JoaoOLMdev/resume-kit && cd resume-kit
 pip install -e ".[mcp,dev]"
 pytest
 ```
