@@ -89,6 +89,7 @@ A draft can pass every rule and still read like AI writing: smooth, generic, and
 - Apply its "rewrites available now". Then ask its depth questions in rounds of up to 4, using its suggested options, and rewrite after each round.
 - Depth questions ask about **what was hard, what the person specifically built or decided, and why it mattered**, not about more numbers. A concrete technical detail beats a padded number: "the cart drawer and product-card components shared by 3 storefronts" says more than "more than 5 components".
 - Run `score` after rewriting. The `style` category (filler phrases, repeated openers) should not get worse.
+- **Depth adds detail; it never removes real numbers.** ATS scanners reward quantified bullets even when a human reader would prefer detail. Keep every real number through the depth rewrite (scale, counts, ranges the user gave), and if a rewrite dropped one, ask for the exact figure rather than leaving it out. Keep bullets to 1-2 lines: depth comes from precise nouns, not longer sentences.
 
 ### 6. Finish
 

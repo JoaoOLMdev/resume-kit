@@ -77,6 +77,10 @@ Key subtleties, each one a real bug fixed before:
 - `check_style`: `GENERIC_PHRASES` filler and repeated openers, compared by **6-char stem** so
   "Desenvolvi/Desenvolvo" count as the same verb.
 - `score_text` (raw text, before structuring) is shallow by design. It isn't the real score.
+- The internal score is **not calibrated to external ATS scanners**. In one real test, a depth rewrite
+  that removed numbers and added internship labels raised our score (96→98) while an external ATS fell
+  (75→68), mostly in "experience". Treat external scores and their category breakdowns as the ground
+  truth. Never trade real numbers for prose.
 
 ### Rendering (`render.py`)
 Headings, month names and "Present" come from `LABELS`/`MONTHS` per language. `lang="auto"` runs
