@@ -77,7 +77,7 @@ Pick the **one** metric that would make the bullet most convincing. Don't ask se
 ## 3. Consistency (CV vs LinkedIn, dates, hidden roles)
 
 Show the conflicting values as options so it's one click:
-- "Your CV says you started as <Title> at <Company> in <Oct 2024>, but LinkedIn says <Nov 2025> (with <Web Author> before that). Which is correct?"
+- "Your CV says you started as <Title> at <Company> in <date A>, but LinkedIn says <date B> (with <other role> before that). Which is correct?"
   Options: `<CV version>` / `<LinkedIn version>` / `Both partly - I'll explain`
 - "LinkedIn lists <Company/Role, dates>, but your CV doesn't. Include it?" Options: `Yes, include it` / `No, leave it out`
 - "Your CV lists <certification>, but LinkedIn doesn't. Is it current?" Options: `Yes - I'll add it to LinkedIn` / `It expired - remove it`
@@ -96,8 +96,8 @@ Q2 [Components] At Acme Digital, about how many components/widgets have you buil
                1-5 | 6-20 | 21-50 | Don't know
 Q3 [Speed]     At Acme Digital you mention "performance optimization". What improved?
                Load time | Lighthouse score | Not measured
-Q4 [Start date] Your CV says Developer since Oct 2024; LinkedIn says Content Author until Oct 2025,
-               then Developer from Nov 2025. Which is correct?
+Q4 [Start date] Your CV says Developer since Mar 2022; LinkedIn says Content Author until Jun 2023,
+               then Developer from Jul 2023. Which is correct?
                CV version | LinkedIn version | Both partly - I'll explain
 ```
 

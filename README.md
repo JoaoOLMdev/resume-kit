@@ -87,6 +87,17 @@ cp -r skills/resume-coach ~/.claude/skills/
 
 Then: *"improve my CV at ~/Downloads/cv.pdf"*.
 
+### Claude agent: resume-reviewer
+
+[`agents/resume-reviewer.md`](agents/resume-reviewer.md) is a Claude Code subagent that reads your draft like a
+skeptical tech lead. Bullet by bullet, it flags generic or AI-sounding text, says what depth is missing
+(problem, approach, decisions, outcome) and writes depth questions with suggested answers. It never
+invents facts. resume-coach calls it after the first rewrite.
+
+```bash
+cp agents/resume-reviewer.md ~/.claude/agents/   # or <project>/.claude/agents/
+```
+
 ## Use it without MCP
 
 ```bash

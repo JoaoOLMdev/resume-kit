@@ -1,0 +1,132 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## What this is
+
+**resume-kit**: an agent-agnostic toolkit to parse, score and improve resumes and LinkedIn profiles.
+Public repo: https://github.com/JoaoOLMdev/resume-kit
+
+The core design decision: **the package never calls an LLM.** It does the deterministic work AI is bad
+at (parsing files, a strict schema, consistent scoring, keyword matching, rendering). The user's own
+agent does the reasoning and writing, over MCP, the CLI, or the Python API. Keep it that way: no API
+keys, no model calls in `src/`.
+
+## Commands
+
+Windows dev machine; the venv is `.venv/` (use `.venv/Scripts/...`, or `.venv/bin/...` elsewhere).
+
+```bash
+python -m venv .venv && .venv/Scripts/python -m pip install -e ".[mcp,dev]"   # setup
+.venv/Scripts/python -m pytest -q                                            # all tests
+.venv/Scripts/python -m pytest -q tests/test_core.py::test_linkedin_pdf      # one test
+.venv/Scripts/ruff check src tests            # lint (add --fix); project rules in pyproject.toml
+.venv/Scripts/resume-kit score examples/sample_resume.json
+.venv/Scripts/resume-kit render examples/sample_resume.json   # publishes to output/<name>/
+.venv/Scripts/resume-kit-mcp                                  # MCP server (stdio)
+```
+
+Set `PYTHONIOENCODING=utf-8` when running the CLI in Git Bash, or Portuguese text prints garbled.
+
+## Architecture
+
+```
+src/resume_kit/
+  schema.py        Pydantic Resume model (JSON Resume based). Everything else speaks this type.
+  parsers/         parse_file() dispatches by extension and content -> ParseResult
+  scoring/         rules.py (checks + score), wordlists.py (multilingual word lists)
+  matching.py      job description -> keywords -> matched/missing
+  render.py        HTML/Markdown/PDF, localization, publish() to output/
+  templates/       Jinja2 HTML templates (classic.html.j2)
+  prompts/         markdown workflows the agent follows (shipped as package data)
+  mcp_server.py    MCP tools + prompts wrapping the above
+  cli.py           Typer CLI wrapping the above
+skills/resume-coach/       Claude skill: interviews the user while analysing (SKILL.md + question bank)
+agents/resume-reviewer.md  Claude subagent: critical depth/"AI slop" review, returns questions
+output/                    final resumes per person (git-ignored except README)
+```
+
+### Data flow
+`parse_file` -> `ParseResult{raw_text, sections, resume|None, warnings}`. Only **LinkedIn exports**
+come back with a structured `resume`; for any other PDF/DOCX `resume` is `None` *by design*: the agent
+fills the schema from `raw_text` and calls `validate_resume`. Then `score_resume` -> the agent rewrites
+-> `check_bullets` verifies the rewrites -> `match_job` -> `render`/`publish`.
+
+### Parsers
+- `parsers/linkedin_pdf.py` classifies lines by **font size and x-position**, not line order. LinkedIn's
+  layout: sidebar at x≈22 (headings 13pt), main column at x≈224 (name 26 > section 15.8 > company 12 >
+  title 11.5 > body 10.5; grey = location). Sizes are compared *relative to the body size*, so small
+  layout changes don't break it. Multi-role companies have a duration line ("3 anos 1 mês") that
+  must be skipped. Detection (`is_linkedin_pdf`) runs on sorted text, and the footer "Page 1 of N" isn't
+  on its own line there.
+- `parsers/linkedin_zip.py` reads the data-export CSVs. Its `to_iso_date` handles en/pt/es/fr month names
+  and is reused by the PDF parser.
+- `parsers/base.py:split_sections` recognises headings through `SECTION_ALIASES` (en/pt/es). Add
+  aliases there when a real resume's headings aren't detected.
+
+### Scoring (`scoring/rules.py`)
+Issues have a `severity` (high 10 / medium 4 / low 1 penalty) and a `category`. Category scores are
+weighted (bullets 3, experience 2, style 2, others 1); the bullets penalty is normalised per bullet.
+Key subtleties, each one a real bug fixed before:
+- `_METRIC` ignores digits glued to words (HTML5, EC2) and 4-digit years. A digit is a metric only when
+  it stands alone.
+- `_LABEL` strips "Label: text" bullet prefixes before the opener checks. A "Stack:"/"Tecnologias:"
+  label means a tech list, not an achievement.
+- A bullet with no number but `specificity() >= 3` (named tools/proper nouns) gets a **low** note, not
+  a medium issue. The scorer must not push agents to pad bullets with weak numbers.
+- `check_style`: `GENERIC_PHRASES` filler and repeated openers, compared by **6-char stem** so
+  "Desenvolvi/Desenvolvo" count as the same verb.
+- `score_text` (raw text, before structuring) is shallow by design. It isn't the real score.
+
+### Rendering (`render.py`)
+Headings, month names and "Present" come from `LABELS`/`MONTHS` per language. `lang="auto"` runs
+`detect_language` (en/pt/es word counts). `to_pdf` uses Playwright if installed, otherwise an installed
+**Chrome/Edge headless** (`--print-to-pdf`). `publish()` writes `output/<slug>/<slug>-cv-<lang>.<fmt>`
+plus `resume-<lang>.json` (the source of truth to edit and re-render). Templates must stay ATS-safe:
+single column, real text, no tables or images. Check that a real resume still fits **one page** after
+changing spacing.
+
+### Skill + agent
+`skills/` and `agents/` are the sources. `.claude/skills/resume-coach` and `.claude/agents` are local
+**directory junctions** to them (`.claude/` is git-ignored), so editing the sources updates Claude Code.
+Subagent definitions load at session start: a new or renamed agent isn't available until the next
+session. The skill's question rules (≤4 per round, ranges as options, no dependent questions in the
+same round, ranges written honestly and never shrunk, check employment type) each came from a real
+test. Keep them unless a new test disproves them.
+
+## Gotchas
+
+- **MCP SDK 2.x**: `FastMCP` was renamed `MCPServer` (`from mcp.server.mcpserver import MCPServer`).
+  Same decorators (`@mcp.tool()`, `@mcp.prompt()`).
+- **Python heredocs in Git Bash**: `\b`, `\w` inside a non-raw Python string written through a heredoc
+  become control characters (a literal backspace ended up in a regex once). Edit regexes with the
+  Edit tool, or verify them with `od -c`.
+- **Synthetic PDF tests**: PyMuPDF's built-in font can't encode "•" and other non-Latin-1 glyphs. Use
+  ASCII in generated test PDFs (the real LinkedIn parser handles "•" fine).
+- `extract_pdf_text(path, sort=True)` mixes LinkedIn's two columns; the LinkedIn parser reads spans
+  itself.
+
+## Privacy rules (this repo is public)
+
+Resumes are personal data, and real ones have been tested in this repo.
+- Never commit real resumes, drafts or parsed output. `*.pdf`, `*.docx`, `*.zip` and `output/*` are
+  ignored; keep working drafts in a scratch/temp folder.
+- **Examples, tests, docstrings and prompts must be fictional.** When a real resume inspired a rule,
+  rewrite the example with invented companies, numbers, dates and names. Names, clients, employers
+  and dates taken from a real CV have slipped into examples here before.
+- Before every commit, grep the staged diff for any personal details from the session (names, emails,
+  phone, employers, clients) and scrub them.
+
+## Keeping this file current
+
+This file is meant to grow with the project. **Whenever you finish a change, update CLAUDE.md in the
+same commit if any of these happened:**
+- You added or changed a command, module, data flow, CLI/MCP option or output location.
+- You fixed a bug whose cause wasn't obvious from the code, which is how most "Key subtleties" and
+  "Gotchas" above got here. Add one line: what breaks, and why.
+- A test on a real resume changed a rule in the scorer, the skill or the agent. Record the rule and
+  the reason (fictional example only).
+- Something here turned out to be wrong or obsolete. Fix or delete it. A stale CLAUDE.md is worse than
+  a short one.
+
+Keep entries short and specific to this repo. Don't restate what the code or README already makes obvious.

@@ -27,7 +27,7 @@ Use the AskUserQuestion tool (in other environments, a short numbered list in ch
 - **Don't put dependent questions in the same round.** If question B only matters for one answer to question A ("include this role?" → "how big was the team there?"), ask B in the next round, and only if it still applies. All questions in a round are answered at once, so a dependent question wastes the user's click and looks careless.
 - **Make every question self-contained.** Name the role and quote a few words of the bullet it is for. The user may only see the question dialog.
 - **Ask in the user's language** (the language they write to you in), even if the resume is in another language.
-- **Never turn a range into a precise number.** With "6-20 sites", write "6+ sites" / "mais de 5 sites", never "15 sites". The lower bound is always true, and a recruiter may ask about it in an interview.
+- **Never turn a range into a precise number, and don't shrink it either.** With "16-40 pages/month", write the honest range ("16 a 40 páginas por mês") or ask for the exact number. Never write "25", and don't write "more than 15", which undersells the answer. If a range would read oddly (e.g. "6-20 sites"), ask for the exact number, or leave the number out and use a concrete detail instead.
 
 `references/question-bank.md` has ready-made questions and option sets for each issue type. Read it before the first gap round.
 
@@ -76,11 +76,21 @@ Turn the remaining score issues into questions, using `references/question-bank.
 
 Pace it so the user rarely waits for you and you rarely wait for them:
 - After each round of answers, **immediately rewrite the bullets those answers unlock**, run `check_bullets` on them, and show a compact before → after for that batch. Then ask the next round.
+- When titles, promotions or dates come up, check the **employment type** (internship, apprenticeship, contract, employee). A "promotion" can mean intern → junior, and calling an internship "Analista" is the kind of mismatch a reference check catches. Use the exact title and mark internships ("Desenvolvedor (estágio)" / "Developer (intern)"), or add a line like "Hired as Junior after a 1-year internship".
 - When the user wants to cut a role, check what that costs first: total years of experience, a visible date gap, a summary that would no longer be true. If it costs something, offer "keep one short line" (title, dates, best bullet) against "cut fully" in the next round. ATS scanners count experience from dates, so a cut role can lower the score even when it isn't relevant.
 - Don't ask about things that will be cut anyway (e.g. a "Stack:" bullet that moves to Skills) or about roles older than about 10 years.
-- Stop asking when the remaining issues are low-severity, or after about 4 rounds in total (highlight rounds included). Note what is left instead of pushing on.
+- Stop asking when the remaining issues are low-severity, or after about 4 rounds in total (highlight and depth rounds included; ask more only if the user is clearly engaged). Note what is left instead of pushing on.
 
-### 5. Finish
+### 5. Depth review
+
+A draft can pass every rule and still read like AI writing: smooth, generic, and with the same shape in every bullet. Fixing rule violations doesn't add depth. So once the gap rounds are done, get an outside critique:
+
+- If the `resume-reviewer` agent is available, delegate to it. Give it the draft JSON path, the original CV/LinkedIn paths, the target role, and a short summary of the user's answers so far (especially what they did *not* do, e.g. "contributed, didn't lead"). Otherwise, review the draft yourself against `agents/resume-reviewer.md` in resume-kit.
+- Apply its "rewrites available now". Then ask its depth questions in rounds of up to 4, using its suggested options, and rewrite after each round.
+- Depth questions ask about **what was hard, what the person specifically built or decided, and why it mattered**, not about more numbers. A concrete technical detail beats a padded number: "the cart drawer and product-card components shared by 3 storefronts" says more than "more than 5 components".
+- Run `score` after rewriting. The `style` category (filler phrases, repeated openers) should not get worse.
+
+### 6. Finish
 
 1. Rewrite the headline and summary using everything learned (target role, strongest deliverables and numbers).
 2. If a job description was given, run `match_job`. Ask **one** round on which missing keywords the user genuinely has, and use only those.

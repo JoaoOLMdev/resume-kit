@@ -15,6 +15,7 @@ from resume_kit.schema import Resume
 from resume_kit.scoring.wordlists import (
     BUZZWORDS,
     FIRST_PERSON,
+    GENERIC_PHRASES,
     NOUN_OPENERS,
     SKILL_LIST_LABELS,
     STRONG_VERBS,
@@ -22,7 +23,7 @@ from resume_kit.scoring.wordlists import (
 )
 
 Severity = Literal["high", "medium", "low"]
-Category = Literal["contact", "summary", "experience", "bullets", "skills", "length", "ats"]
+Category = Literal["contact", "summary", "experience", "bullets", "style", "skills", "length", "ats"]
 
 _PENALTY = {"high": 10, "medium": 4, "low": 1}
 # A number counts as a metric only when it isn't glued to a word ("Windows11", "HTML5", "EC2" are
@@ -59,6 +60,14 @@ class ScoreReport(BaseModel):
         return f"Score {self.score}/100 - {counts['high']} high, {counts['medium']} medium, {counts['low']} low issues"
 
 
+def specificity(text: str) -> int:
+    """Count concrete, named details: proper nouns and tool names mid-sentence (Drupal, Stripe),
+    technical tokens (Gutenberg/ACF, Node.js, C#) and acronyms (AEM, SEO). The first word is skipped."""
+    tokens = re.findall(r"[\wÀ-ÿ][\wÀ-ÿ+#./-]*", text)[1:]
+    named = {t.lower() for t in tokens if t[0].isupper() or re.search(r"[A-Z]{2,}|[/#+]|\w\.\w", t)}
+    return len(named)
+
+
 def check_bullet(location: str, text: str) -> list[Issue]:
     issues: list[Issue] = []
     label, body = "", text.strip()
@@ -86,9 +95,15 @@ def check_bullet(location: str, text: str) -> list[Issue]:
                             message=f"Starts with a noun ('{words[0]}'): reads as a job duty, not something you did.",
                             hint="Start with a past-tense verb: 'Desenvolvi', 'Implementei', 'Reduzi', 'Migrei', 'Liderei'."))
     if not _METRIC.search(text):
-        issues.append(Issue(severity="medium", category="bullets", location=location, text=text,
-                            message="No measurable result (numbers, %, money, time, scale).",
-                            hint="Add the impact: 'by 30%', 'for 2M users', 'saving 5h/week'. Never invent numbers: ask the user."))
+        if specificity(body) >= 3:
+            # Concrete, named details carry depth on their own: a forced number would only pad it.
+            issues.append(Issue(severity="low", category="bullets", location=location, text=text,
+                                message="No number, but concrete details: fine if no real metric exists.",
+                                hint="Add a number only if there is a real one (scale, time, users). Don't pad."))
+        else:
+            issues.append(Issue(severity="medium", category="bullets", location=location, text=text,
+                                message="No measurable result and few concrete details (numbers, names, tools).",
+                                hint="Add the impact ('by 30%', 'for 2M users') or name exactly what was built and with what. Never invent: ask the user."))
     if words and words[0] in FIRST_PERSON:
         issues.append(Issue(severity="low", category="bullets", location=location, text=text,
                             message="Uses first person.", hint="Drop 'I'/'my' and start with the verb."))
@@ -102,6 +117,44 @@ def check_bullet(location: str, text: str) -> list[Issue]:
     if found:
         issues.append(Issue(severity="low", category="bullets", location=location, text=text,
                             message=f"Buzzwords: {', '.join(found)}.", hint="Replace with evidence."))
+    return issues
+
+
+def _opener(text: str) -> str:
+    m = _LABEL.match(text.strip())
+    body = m.group(2) if m else text
+    words = re.findall(r"[\wÀ-ÿ]+", body.lower())
+    # compare stems so "Desenvolvi" / "Desenvolvo" / "Desenvolvendo" count as the same opener
+    return words[0][:6] if words else ""
+
+
+def check_style(resume: Resume) -> list[Issue]:
+    """Writing-quality checks: generic filler and monotonous structure, the marks of AI-written resumes.
+    These don't prove a bullet is bad; they point to where a concrete detail should replace a phrase."""
+    issues: list[Issue] = []
+    texts = [("basics.summary", resume.basics.summary), *resume.all_bullets()]
+    for loc, text in texts:
+        found = [p for p in GENERIC_PHRASES if p in text.lower()]
+        if found:
+            issues.append(Issue(severity="medium" if len(found) > 1 else "low", category="style", location=loc,
+                                text=text, message=f"Generic filler: {', '.join(repr(f) for f in found)}.",
+                                hint="Replace with the concrete fact behind it: what exactly, how, for whom, what changed."))
+
+    # Same opening verb again and again reads as template/AI writing
+    for i, w in enumerate(resume.work):
+        openers = [_opener(h) for h in w.highlights]
+        for verb in {o for o in openers if o}:
+            if openers.count(verb) >= 3:
+                issues.append(Issue(severity="medium", category="style", location=f"work[{i}].highlights",
+                                    message=f"{openers.count(verb)} bullets start with '{verb}...'.",
+                                    hint="Vary the verbs and the sentence shapes; lead some bullets with the problem or the result."))
+    all_openers = [_opener(t) for _, t in resume.all_bullets()]
+    if len(all_openers) >= 6:
+        top, count = max(((v, all_openers.count(v)) for v in set(all_openers)), key=lambda x: x[1])
+        if count / len(all_openers) > 0.4:
+            issues.append(Issue(severity="low", category="style", location="work",
+                                message=f"'{top}...' opens {count} of {len(all_openers)} bullets.",
+                                hint="Monotone openings make the resume read as generated."))
     return issues
 
 
@@ -158,6 +211,7 @@ def score_resume(resume: Resume) -> ScoreReport:
     bullets = resume.all_bullets()
     for loc, text in bullets:
         issues.extend(check_bullet(loc, text))
+    issues.extend(check_style(resume))
     if len(bullets) >= 3:
         pct = 100 * sum(bool(_METRIC.search(t)) for _, t in bullets) / len(bullets)
         if pct < 40:
@@ -218,7 +272,7 @@ def score_text(text: str) -> ScoreReport:
 
 
 def _report(issues: list[Issue], stats: dict) -> ScoreReport:
-    categories = ["contact", "summary", "experience", "bullets", "skills", "length", "ats"]
+    categories = ["contact", "summary", "experience", "bullets", "style", "skills", "length", "ats"]
     cat_scores = {}
     for cat in categories:
         cat_issues = [i for i in issues if i.category == cat]
@@ -228,7 +282,7 @@ def _report(issues: list[Issue], stats: dict) -> ScoreReport:
         else:
             penalty = sum(_PENALTY[i.severity] for i in cat_issues)
         cat_scores[cat] = max(0, round(100 - penalty * 2.5))
-    weights = {"contact": 1, "summary": 1, "experience": 2, "bullets": 3, "skills": 1, "length": 1, "ats": 1}
+    weights = {"contact": 1, "summary": 1, "experience": 2, "bullets": 3, "style": 2, "skills": 1, "length": 1, "ats": 1}
     total = round(sum(cat_scores[c] * w for c, w in weights.items()) / sum(weights.values()))
     order = {"high": 0, "medium": 1, "low": 2}
     issues.sort(key=lambda i: order[i.severity])

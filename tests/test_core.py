@@ -172,3 +172,22 @@ def test_publish_to_output_folder(tmp_path, sample):
     assert path == (tmp_path / "alex-rivera" / "alex-rivera-cv-en.md").resolve()
     saved = Resume.model_validate_json((tmp_path / "alex-rivera" / "resume-en.json").read_text(encoding="utf-8"))
     assert saved == sample
+
+
+def test_style_flags_filler_and_monotony(sample):
+    sample.work[0].highlights = [
+        "Built the checkout API with high availability for 2M users.",
+        "Built a seamless billing flow, cutting refunds 10%.",
+        "Built robust dashboards used by 40 analysts.",
+    ]
+    issues = [i for i in score_resume(sample).issues if i.category == "style"]
+    messages = " ".join(i.message for i in issues)
+    assert "high availability" in messages and "seamless" in messages and "robust" in messages
+    assert "3 bullets start with 'built...'" in messages
+
+
+def test_concrete_bullet_without_number_is_low_severity():
+    deep = check_bullet("b", "Ported the legacy widgets to React with Storybook for the Shopify Hydrogen migration.")
+    vague = check_bullet("b", "Worked on improvements to the website components.")
+    assert [i.severity for i in deep if "No number" in i.message] == ["low"]
+    assert any(i.severity == "medium" and "few concrete details" in i.message for i in vague)
