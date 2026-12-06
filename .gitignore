@@ -13,3 +13,6 @@ build/
 *.docx
 *.zip
 !examples/**
+
+# local Claude Code config (the skill source lives in skills/)
+.claude/

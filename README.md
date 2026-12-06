@@ -69,6 +69,19 @@ Then just ask:
 `guidelines`, `improve_resume`, `tailor_to_job` and `optimize_linkedin` are step-by-step workflows
 in [`src/resume_kit/prompts/`](src/resume_kit/prompts). They're plain markdown: improve them and the agent improves.
 
+### Claude skill: resume-coach
+
+[`skills/resume-coach`](skills/resume-coach) makes Claude interview you *while* it analyzes your resume.
+It asks a few one-click questions at a time (target role, metrics as ranges, CV vs LinkedIn conflicts)
+and rewrites with your real answers instead of leaving `[X]` placeholders.
+
+```bash
+# Claude Code: install for all projects (or copy into <project>/.claude/skills/)
+cp -r skills/resume-coach ~/.claude/skills/
+```
+
+Then: *"improve my CV at ~/Downloads/cv.pdf"*.
+
 ## Use it without MCP
 
 ```bash

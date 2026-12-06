@@ -1,0 +1,85 @@
+---
+name: resume-coach
+description: Improve a resume/CV or LinkedIn profile with resume-kit by interviewing the user while the analysis runs - asks short multiple-choice questions (target role, metrics, dates) in small batches as issues are found, then rewrites with the real answers instead of [X] placeholders. Use this whenever the user wants to improve, review, score, fix, rewrite or tailor a resume, CV, currículo or LinkedIn profile, asks why their resume got a low ATS score, or shares a resume PDF/DOCX or LinkedIn export - even if they don't mention resume-kit or ask for questions.
+---
+
+# Resume coach
+
+Improve a resume or LinkedIn profile by combining resume-kit's analysis with a short, well-paced interview of the user.
+
+The reason for this skill: the analysis is the easy part. A resume only gets strong when bullets carry real numbers and facts that live in the user's head, not in the file. If those questions all come at the end, the user gets a wall of 10+ open questions and the draft is full of `[X]` placeholders. Ask them **as you go, a few at a time, mostly as one-click choices**, and the rewrite can use real answers.
+
+## Tools
+
+Use whichever resume-kit interface is available:
+- **MCP tools** (`parse_resume`, `score_resume`, `check_bullets`, `match_job`, `render_resume`, ...) when the resume-kit MCP server is connected.
+- **CLI** otherwise: `resume-kit parse|score|match|render|schema` (from the project's `.venv` if it isn't on PATH).
+
+Keep the user's resume files and drafts **outside any git repository** (e.g. a scratch/temp folder or a folder the user picks). They are personal data, and an accidental commit would publish them.
+
+## Asking questions
+
+Use the AskUserQuestion tool (in other environments, a short numbered list in chat) and follow these rules:
+
+- **At most 4 questions per round, and at most about 3 rounds.** Fatigue is the enemy: a user who gets bored answers "don't know" to everything. Ask the most valuable questions first: the most recent roles, then the bullets that would gain most from a number.
+- **Give ranges as options, not blanks.** E.g. `1-5`, `6-20`, `21-50`, `50+`. One click beats typing, and an estimate is enough for a resume. The tool adds an "Other" option automatically, so the user can still type an exact value. Don't add your own "Other".
+- **Always offer a way out**, such as "Don't know / skip". Then write the bullet without a number (describe the scope or the qualitative result) rather than leaving a placeholder.
+- **Don't put dependent questions in the same round.** If question B only matters for one answer to question A ("include this role?" → "how big was the team there?"), ask B in the next round, and only if it still applies. All questions in a round are answered at once, so a dependent question wastes the user's click and looks careless.
+- **Make every question self-contained.** Name the role and quote a few words of the bullet it is for. The user may only see the question dialog.
+- **Ask in the user's language** (the language they write to you in), even if the resume is in another language.
+- **Never turn a range into a precise number.** With "6-20 sites", write "6+ sites" / "mais de 5 sites", never "15 sites". The lower bound is always true, and a recruiter may ask about it in an interview.
+
+`references/question-bank.md` has ready-made questions and option sets for each issue type. Read it before the first gap round.
+
+## Workflow
+
+### 1. Kick off the analysis and the intake round together
+
+Start parsing in the background (e.g. run `resume-kit parse <file>` with run_in_background, or call `parse_resume`). **In the same turn**, ask the intake round. These questions don't depend on the analysis, so the user answers them while the parser works:
+
+1. **Goal**: general improvement / tailor to a specific job / LinkedIn profile / both CV and LinkedIn
+2. **Target role**: offer 2-3 guesses from the file name or conversation if you have any, otherwise broad options (same role, more senior, career change)
+3. **Output language**: same as the resume / Portuguese / English / both
+4. **Job description**: "I'll paste one" / "No specific job"
+
+Skip any question the user has already answered in the conversation.
+
+Long text such as a job description doesn't fit in a choice dialog. If the user says they'll paste one, don't wait for it: continue the analysis and gap rounds, and end your turn by asking them to paste it in their next message. The job description is only needed at the finish step (`match_job`).
+
+If the user has both a CV and a LinkedIn export (e.g. `Profile.pdf` or a LinkedIn ZIP), parse both: comparing them is one of the best sources of questions.
+
+### 2. Structure and score
+
+- If the parser returned `resume: null` (any non-LinkedIn file), fill the resume schema from `raw_text` **with the user's exact wording**, then validate. Don't improve anything yet. The "before" score needs to be honest.
+- Score it. Give the user one short status line (score, top 2-3 problems), not a full report. They're mid-interview.
+
+### 3. Gap rounds (interleaved with the work)
+
+Turn score issues into questions, using `references/question-bank.md`:
+
+| Issue found | Question to ask |
+|---|---|
+| Bullet has no measurable result | The best-fitting metric for that bullet (count, %, time, team size, frequency) as ranges |
+| CV and LinkedIn disagree (dates, titles, missing roles or certifications) | Show both versions as options: "Which is correct?" |
+| Role hidden inside a bullet, or a gap in dates | Confirm the title and dates |
+| Vague claim ("high traffic", "large scale") | The scale behind it, as ranges |
+
+Pace it so the user rarely waits for you and you rarely wait for them:
+- After each round of answers, **immediately rewrite the bullets those answers unlock**, run `check_bullets` on them, and show a compact before → after for that batch. Then ask the next round.
+- Don't ask about things that will be cut anyway (e.g. a "Stack:" bullet that moves to Skills) or about roles older than about 10 years.
+- Stop asking when the remaining issues are low-severity, or after about 3 rounds. Note what is left instead of pushing on.
+
+### 4. Finish
+
+1. Rewrite the headline and summary using everything learned (target role, strongest numbers).
+2. If a job description was given, run `match_job`. Ask **one** round on which missing keywords the user genuinely has, and use only those.
+3. Score the final version and show **before → after** (overall and per category).
+4. Save the JSON and render it (HTML/PDF/Markdown, as the user prefers). Say where the files are, using full paths.
+5. List anything still open: remaining placeholders, and CV/LinkedIn inconsistencies the user should fix on LinkedIn too.
+
+## Writing rules (summary)
+
+The full rules are in resume-kit's `guidelines` prompt (`resume-kit prompt guidelines`). The ones that matter most here:
+- Never invent numbers, employers, dates, tools or achievements. Answers and the resume itself are the only sources.
+- Bullet = past-tense verb + what you did + how + measurable result. 1-2 lines, no "I".
+- Keep the user's voice and the resume's language unless they chose another output language.
