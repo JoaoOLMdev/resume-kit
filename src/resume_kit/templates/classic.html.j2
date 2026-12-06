@@ -19,6 +19,7 @@
   li { margin-bottom: 2px; }
   p { margin: 4px 0; }
   .skill { margin: 2px 0; }
+  a { color: inherit; text-decoration: none; }
 </style>
 </head>
 <body>
@@ -26,8 +27,10 @@
   <h1>{{ r.basics.name }}</h1>
   {% if r.basics.label %}<div class="label">{{ r.basics.label }}</div>{% endif %}
   <div class="contact">
-    {{ [r.basics.email, r.basics.phone, r.basics.location.city, r.basics.url] | select | join(" | ") }}
-    {% for p in r.basics.profiles %} | {{ p.url or p.username }}{% endfor %}
+    {#- each item: (text, link or none) #}
+    {%- set items = [(r.basics.email, r.basics.email), (r.basics.phone, none), (r.basics.location.city, none), (r.basics.url, r.basics.url)] %}
+    {%- for p in r.basics.profiles %}{% set _ = items.append((p.url or p.username, p.url)) %}{% endfor %}
+    {%- for text, link in items if text %}{% if not loop.first %} | {% endif %}{% if link %}<a href="{{ link | href }}">{{ text }}</a>{% else %}{{ text }}{% endif %}{% endfor %}
   </div>
 </header>
 
@@ -44,7 +47,7 @@
 
 {% if r.projects %}<h2>{{ t.projects }}</h2>
 {% for p in r.projects %}<div class="item">
-  <div class="title">{{ p.name }}{% if p.url %} <span class="meta">{{ p.url }}</span>{% endif %}</div>
+  <div class="title">{{ p.name }}{% if p.url %} <a class="meta" href="{{ p.url | href }}">{{ p.url }}</a>{% endif %}</div>
   {% if p.description %}<p>{{ p.description }}</p>{% endif %}
   {% if p.highlights %}<ul>{% for h in p.highlights %}<li>{{ h }}</li>{% endfor %}</ul>{% endif %}
 </div>{% endfor %}{% endif %}

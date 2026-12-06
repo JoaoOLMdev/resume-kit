@@ -10,7 +10,7 @@ import pytest
 from resume_kit import match_job, parse_file, score_resume
 from resume_kit.parsers.base import split_sections
 from resume_kit.render import detect_language, publish, slugify, to_html, to_markdown
-from resume_kit.schema import Resume
+from resume_kit.schema import Project, Resume
 from resume_kit.scoring.rules import check_bullet
 
 EXAMPLES = Path(__file__).parent.parent / "examples"
@@ -203,3 +203,10 @@ def test_match_job_portuguese_list_and_versions(sample):
     assert {"css", "sql"} <= set(result.matched)
     assert "laravel" in result.missing
     assert not {"realizar", "auxiliar", "get", "post"} & set(result.job_keywords)
+
+
+def test_render_clickable_links(sample):
+    sample.projects = [Project(name="Demo", url="github.com/acme/demo")]
+    html = to_html(sample)
+    assert 'href="mailto:alex.rivera@example.com"' in html
+    assert 'href="https://github.com/acme/demo"' in html

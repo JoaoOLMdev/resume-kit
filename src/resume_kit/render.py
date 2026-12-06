@@ -68,6 +68,16 @@ _env = Environment(loader=PackageLoader("resume_kit", "templates"), autoescape=s
 _env.filters["fmt_date"] = fmt_date
 
 
+def href(url: str) -> str:
+    """'github.com/x' -> 'https://github.com/x'; 'a@b.com' -> 'mailto:a@b.com'. For clickable PDF links."""
+    if "@" in url and "/" not in url:
+        return f"mailto:{url}"
+    return url if re.match(r"^[a-z]+://", url) else f"https://{url}"
+
+
+_env.filters["href"] = href
+
+
 def available_templates() -> list[str]:
     return sorted(n.removesuffix(".html.j2") for n in _env.list_templates() if n.endswith(".html.j2"))
 

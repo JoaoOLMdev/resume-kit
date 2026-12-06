@@ -96,7 +96,8 @@ Headings, month names and "Present" come from `LABELS`/`MONTHS` per language. `l
 `detect_language` (en/pt/es word counts). `to_pdf` uses Playwright if installed, otherwise an installed
 **Chrome/Edge headless** (`--print-to-pdf`). `publish()` writes `output/<slug>/<slug>-cv-<lang>[-<variant>].<fmt>`
 plus `resume-<lang>[-<variant>].json` (the source of truth to edit and re-render). Templates must stay ATS-safe:
-single column, real text, no tables or images. `h2` has `break-after: avoid` so a heading never ends a
+single column, real text, no tables or images. URLs and emails render as clickable links through the `href` filter (adds `https://` or `mailto:`).
+`h2` has `break-after: avoid` so a heading never ends a
 page alone. Check that a real resume still fits **one page** after changing spacing.
 
 ### Skill + agent
