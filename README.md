@@ -17,8 +17,13 @@ your agent ──MCP──▶ resume-kit: parse · validate · score · match ·
 
 ```bash
 pip install "resume-kit[mcp]"          # core + MCP server
-pip install "resume-kit[all]"          # + PDF export
-playwright install chromium            # only for PDF export
+```
+
+PDF export uses an installed Chrome or Edge, so most machines need nothing extra. If neither browser
+is installed (e.g. a server or CI), use Playwright instead:
+
+```bash
+pip install "resume-kit[all]" && playwright install chromium
 ```
 
 From source:
@@ -88,7 +93,8 @@ Then: *"improve my CV at ~/Downloads/cv.pdf"*.
 resume-kit score examples/sample_resume.json
 resume-kit match examples/sample_resume.json examples/sample_job.txt
 resume-kit parse linkedin-export.zip -o me.json
-resume-kit render me.json me.html            # or .md / .pdf
+resume-kit render me.json                    # final PDF -> output/<name>/ (--lang pt|en|es, --format html|md)
+resume-kit render me.json me.html            # or any path ending in .pdf / .md
 resume-kit prompt improve_resume             # paste into any chat AI
 ```
 
