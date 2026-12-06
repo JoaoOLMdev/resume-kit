@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import csv
 import io
+import re
 import zipfile
 from datetime import datetime
 from pathlib import Path
@@ -35,9 +36,24 @@ def _read_csv(zf: zipfile.ZipFile, name: str) -> list[dict[str, str]]:
     return [{k.strip(): (v or "").strip() for k, v in row.items() if k} for row in csv.DictReader(io.StringIO(text))]
 
 
+_MONTHS = {
+    # English handled by strptime; Portuguese, Spanish and French here (full names and abbreviations)
+    "janeiro": 1, "fevereiro": 2, "março": 3, "abril": 4, "maio": 5, "junho": 6, "julho": 7,
+    "agosto": 8, "setembro": 9, "outubro": 10, "novembro": 11, "dezembro": 12,
+    "enero": 1, "febrero": 2, "marzo": 3, "mayo": 5, "junio": 6, "julio": 7,
+    "septiembre": 9, "setiembre": 9, "octubre": 10, "noviembre": 11, "diciembre": 12,
+    "janvier": 1, "février": 2, "mars": 3, "avril": 4, "mai": 5, "juin": 6, "juillet": 7,
+    "août": 8, "septembre": 9, "octobre": 10, "novembre": 11, "décembre": 12,
+    "fev": 2, "mar": 3, "abr": 4, "mai.": 5, "ago": 8, "set": 9, "out": 10, "dez": 12,
+}
+
+
 def to_iso_date(value: str) -> str:
-    """'Jan 2020' -> '2020-01', '2020' -> '2020', '15 Jan 2020' -> '2020-01-15'."""
+    """'Jan 2020' / 'julho de 2020' / 'enero de 2020' -> '2020-01'; '2020' -> '2020'."""
     value = value.strip()
+    m = re.fullmatch(r"([^\W\d_]+)\.?(?:\s+de)?\s+(\d{4})", value)
+    if m and m.group(1).lower() in _MONTHS:
+        return f"{m.group(2)}-{_MONTHS[m.group(1).lower()]:02d}"
     for fmt, out in (("%b %Y", "%Y-%m"), ("%B %Y", "%Y-%m"), ("%d %b %Y", "%Y-%m-%d"),
                      ("%Y-%m-%d", "%Y-%m-%d"), ("%Y-%m", "%Y-%m"), ("%Y", "%Y")):
         try:

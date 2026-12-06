@@ -18,7 +18,21 @@ BUZZWORDS = [
     "proativo", "dinâmico", "apaixonado", "trabalho em equipe",
 ]
 
-FIRST_PERSON = {"i", "me", "my", "we", "our", "eu", "meu", "minha", "nós"}
+# Nouns that open "duty" bullets (common in Portuguese/Spanish resumes): "Manutenção de...", "Gestão de..."
+NOUN_OPENERS = {
+    "atuação", "participação", "desenvolvimento", "manutenção", "criação", "gestão", "suporte",
+    "acompanhamento", "auxílio", "apoio", "elaboração", "execução", "realização", "colaboração",
+    "sustentação", "operação", "implementação", "responsabilidade", "atendimento", "análise",
+    "desarrollo", "mantenimiento", "gestión", "creación", "participación", "colaboración",
+}
+
+# Bullet labels that introduce a tool list rather than an achievement
+SKILL_LIST_LABELS = {
+    "stack", "tech stack", "tecnologias", "tecnologias utilizadas", "technologies", "tools",
+    "ferramentas", "tecnologías", "herramientas", "skills", "competências",
+}
+
+FIRST_PERSON ={"i", "me", "my", "we", "our", "eu", "meu", "minha", "nós"}
 
 STRONG_VERBS = [
     "Led", "Built", "Designed", "Launched", "Reduced", "Increased", "Automated", "Migrated",

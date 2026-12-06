@@ -9,7 +9,6 @@ import pytest
 
 from resume_kit import match_job, parse_file, score_resume
 from resume_kit.parsers.base import split_sections
-from resume_kit.parsers.linkedin_pdf import parse_linkedin_pdf
 from resume_kit.render import to_html, to_markdown
 from resume_kit.schema import Resume
 from resume_kit.scoring.rules import check_bullet
@@ -81,49 +80,64 @@ def test_linkedin_zip(tmp_path):
     assert [s.name for s in r.skills] == ["Airflow", "Spark"]
 
 
-LINKEDIN_PDF_TEXT = """Contact
-ana@example.com
-www.linkedin.com/in/anasilva (LinkedIn)
-Top Skills
-Apache Airflow
-Python
-Languages
-English (Full Professional)
-Ana Silva
-Data Engineer at Nubank
-São Paulo, Brazil
-Summary
-I build reliable data pipelines.
-Experience
-Nubank
-Data Engineer
-January 2022 - Present (2 years 11 months)
-São Paulo, Brazil
-- Built Airflow DAGs orchestrating 200 daily jobs
-Page 1 of 2
-Startly
-Junior Developer
-March 2019 - December 2021 (2 years 10 months)
-Built internal dashboards.
-Education
-Universidade de São Paulo
-Bachelor's degree, Computer Science · (2015 - 2019)
-Page 2 of 2"""
+def _make_linkedin_pdf(path: Path) -> None:
+    """Build a PDF that mimics LinkedIn's export layout (sidebar + main column, sized fonts)."""
+    grey, dark, white = (0.69, 0.69, 0.69), (0.1, 0.1, 0.1), (1, 1, 1)
+    sidebar = [("Contato", 13, white), ("ana@example.com", 10.5, white),
+               ("www.linkedin.com/in/anasilva", 11, white), ("(LinkedIn)", 11, grey),
+               ("Principais competências", 13, white), ("Apache Airflow", 10.5, white), ("Python", 10.5, white),
+               ("Languages", 13, white), ("English (Full Professional)", 10.5, white)]
+    main = [("Ana Silva", 26, dark), ("Data Engineer | Spark, Airflow,", 12, dark), ("AWS", 12, dark),
+            ("São Paulo, Brasil", 12, grey), ("Resumo", 15.8, dark), ("Construo pipelines de dados.", 12, dark),
+            ("Experiência", 15.8, dark),
+            ("Nubank", 12, dark), ("2 anos 11 meses", 10.5, dark),
+            ("Data Engineer", 11.5, dark), ("janeiro de 2024 - Present (1 ano)", 10.5, dark),
+            ("São Paulo, Brasil", 10.5, grey), ("- Built Airflow DAGs orchestrating", 10.5, dark),
+            ("200 daily jobs", 10.5, dark),
+            ("Junior Data Engineer", 11.5, dark), ("março de 2022 - dezembro de 2023 (1 ano 10 meses)", 10.5, dark),
+            ("Maintained ETL jobs.", 10.5, dark),
+            ("Startly", 12, dark), ("Developer", 11.5, dark), ("2020 - 2021 (1 ano)", 10.5, dark),
+            ("Formação acadêmica", 15.8, dark), ("Universidade de São Paulo", 12, dark),
+            ("Bacharelado, Ciência da Computação · (2015 - 2019)", 10.5, dark)]
+    doc = pymupdf.open()
+    page = doc.new_page()
+    for x, items in ((22, sidebar), (224, main)):
+        y = 40
+        for text, size, color in items:
+            page.insert_text((x, y), text, fontsize=size, color=color)
+            y += size + 6
+    page.insert_text((384, 820), "Page 1 of 1", fontsize=9)
+    doc.save(path)
 
 
-def test_linkedin_pdf_text():
-    r = parse_linkedin_pdf(LINKEDIN_PDF_TEXT).resume
-    assert (r.basics.name, r.basics.label) == ("Ana Silva", "Data Engineer at Nubank")
+def test_linkedin_pdf(tmp_path):
+    pdf = tmp_path / "Profile.pdf"
+    _make_linkedin_pdf(pdf)
+    result = parse_file(pdf)
+    assert result.source == "linkedin_pdf"
+    r = result.resume
+    assert r.basics.name == "Ana Silva"
+    assert r.basics.label == "Data Engineer | Spark, Airflow, AWS"
+    assert r.basics.location.city == "São Paulo, Brasil"
     assert r.basics.email == "ana@example.com"
+    assert r.basics.summary == "Construo pipelines de dados."
     assert [(w.name, w.position, w.startDate, w.endDate) for w in r.work] == [
-        ("Nubank", "Data Engineer", "2022-01", ""),
-        ("Startly", "Junior Developer", "2019-03", "2021-12"),
+        ("Nubank", "Data Engineer", "2024-01", ""),
+        ("Nubank", "Junior Data Engineer", "2022-03", "2023-12"),
+        ("Startly", "Developer", "2020", "2021"),
     ]
-    assert r.work[0].location == "São Paulo, Brazil"
+    assert r.work[0].location == "São Paulo, Brasil"
     assert r.work[0].highlights == ["Built Airflow DAGs orchestrating 200 daily jobs"]
-    assert r.education[0].studyType == "Bachelor's degree" and r.education[0].endDate == "2019"
+    assert r.work[1].summary == "Maintained ETL jobs."
+    assert (r.education[0].studyType, r.education[0].area, r.education[0].endDate) == (
+        "Bacharelado", "Ciência da Computação", "2019")
     assert [s.name for s in r.skills] == ["Apache Airflow", "Python"]
-    assert r.languages[0].fluency == "Full Professional"
+    assert (r.languages[0].language, r.languages[0].fluency) == ("English", "Full Professional")
+
+
+def test_portuguese_headings():
+    sections = split_sections("Nome\nRESUMO PROFISSIONAL\nDev\nCOMPETÊNCIAS TÉCNICAS\nPHP")
+    assert set(sections) == {"header", "summary", "skills"}
 
 
 def test_parse_generic_pdf(tmp_path, sample):

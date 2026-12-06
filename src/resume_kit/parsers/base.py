@@ -28,14 +28,16 @@ class ParseResult(BaseModel):
 # Common section headings (English + Portuguese + Spanish). Lowercase, no punctuation.
 SECTION_ALIASES: dict[str, list[str]] = {
     "summary": ["summary", "profile", "about", "about me", "professional summary", "objective",
-                "resumo", "sobre", "perfil", "objetivo", "resumen", "acerca de"],
+                "resumo", "resumo profissional", "sobre", "sobre mim", "perfil", "perfil profissional",
+                "objetivo", "resumen", "resumen profesional", "acerca de"],
     "experience": ["experience", "work experience", "professional experience", "employment",
                    "employment history", "work history", "experiência", "experiência profissional",
                    "experiencia", "experiencia profesional"],
     "education": ["education", "academic background", "formação", "formação acadêmica",
                   "educação", "educación", "formación"],
     "skills": ["skills", "technical skills", "core competencies", "top skills", "competências",
-               "habilidades", "conhecimentos", "aptitudes", "aptitudes principales"],
+               "competências técnicas", "habilidades", "habilidades técnicas", "conhecimentos",
+               "conhecimentos técnicos", "aptitudes", "aptitudes principales"],
     "projects": ["projects", "personal projects", "projetos", "proyectos"],
     "certifications": ["certifications", "certificates", "licenses & certifications",
                        "certificações", "certificados", "certificaciones"],

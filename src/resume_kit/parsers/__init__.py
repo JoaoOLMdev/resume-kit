@@ -24,8 +24,7 @@ def parse_file(path: str | Path) -> ParseResult:
     if suffix == ".pdf":
         text = extract_pdf_text(path)
         if is_linkedin_pdf(text):
-            # unsorted keeps LinkedIn's sidebar and main column apart
-            return parse_linkedin_pdf(extract_pdf_text(path, sort=False))
+            return parse_linkedin_pdf(path)
         return parse_pdf(path, text=text)
     if suffix == ".docx":
         return parse_docx(path)

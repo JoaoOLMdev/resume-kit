@@ -12,13 +12,29 @@ from pydantic import BaseModel, Field
 
 from resume_kit.parsers.base import split_sections
 from resume_kit.schema import Resume
-from resume_kit.scoring.wordlists import BUZZWORDS, FIRST_PERSON, STRONG_VERBS, WEAK_OPENERS
+from resume_kit.scoring.wordlists import (
+    BUZZWORDS,
+    FIRST_PERSON,
+    NOUN_OPENERS,
+    SKILL_LIST_LABELS,
+    STRONG_VERBS,
+    WEAK_OPENERS,
+)
 
 Severity = Literal["high", "medium", "low"]
 Category = Literal["contact", "summary", "experience", "bullets", "skills", "length", "ats"]
 
 _PENALTY = {"high": 10, "medium": 4, "low": 1}
-_METRIC = re.compile(r"\d|%|\$|€|£|R\$|\b(one|two|three|four|five|ten|dozen|hundred|thousand|million)\b", re.I)
+# A number counts as a metric only when it isn't glued to a word ("Windows11", "HTML5", "EC2" are
+# names) and isn't a year ("2024" is a date, not an impact).
+_METRIC = re.compile(
+    r"(?<![^\W_])(?!(?:19|20)\d{2}\b)\d|%|\$|€|£|R\$|\b(one|two|three|four|five|ten|dozen|hundred|thousand|million"
+    r"|dois|duas|três|quatro|cinco|dez|cem|mil|milhões)\b",
+    re.IGNORECASE,
+)
+# "Sustentação Enterprise: Manutenção de ..." -> label + body. Labels are short and have no verb.
+_LABEL = re.compile(r"^([^:.]{2,45}):\s+(.+)$", re.DOTALL)
+_DATE_RANGE_IN_TEXT = re.compile(r"\b(19|20)\d{2}\b.{0,25}[-–].{0,25}(\b(19|20)\d{2}\b|present|presente|atual)", re.I)
 _EMAIL = re.compile(r"[^@\s]+@[^@\s]+\.\w+")
 _PHONE = re.compile(r"\+?\d[\d\s().-]{7,}\d")
 
@@ -45,14 +61,30 @@ class ScoreReport(BaseModel):
 
 def check_bullet(location: str, text: str) -> list[Issue]:
     issues: list[Issue] = []
-    lower = text.lower().strip()
+    label, body = "", text.strip()
+    if m := _LABEL.match(body):
+        label, body = m.group(1).strip(), m.group(2).strip()
+    lower = body.lower()
     words = re.findall(r"[\wÀ-ÿ'-]+", lower)
+
+    if label.lower() in SKILL_LIST_LABELS:
+        return [Issue(severity="medium", category="bullets", location=location, text=text,
+                      message=f"'{label}:' is a list of technologies, not an achievement.",
+                      hint="Move these to the Skills section, or weave the key tools into achievement bullets.")]
+    if _DATE_RANGE_IN_TEXT.search(text):
+        issues.append(Issue(severity="medium", category="experience", location=location, text=text,
+                            message="Contains a date range: looks like a separate role hidden inside a bullet.",
+                            hint="List it as its own work entry (title, dates) so ATS systems count the experience."))
 
     opener = next((w for w in WEAK_OPENERS if lower.startswith(w)), None)
     if opener:
         issues.append(Issue(severity="medium", category="bullets", location=location, text=text,
                             message=f"Starts with a weak phrase ('{opener}'): describes a duty, not an achievement.",
                             hint=f"Start with a strong verb such as {', '.join(STRONG_VERBS[:6])}."))
+    elif words and words[0] in NOUN_OPENERS:
+        issues.append(Issue(severity="medium", category="bullets", location=location, text=text,
+                            message=f"Starts with a noun ('{words[0]}'): reads as a job duty, not something you did.",
+                            hint="Start with a past-tense verb: 'Desenvolvi', 'Implementei', 'Reduzi', 'Migrei', 'Liderei'."))
     if not _METRIC.search(text):
         issues.append(Issue(severity="medium", category="bullets", location=location, text=text,
                             message="No measurable result (numbers, %, money, time, scale).",
@@ -126,6 +158,12 @@ def score_resume(resume: Resume) -> ScoreReport:
     bullets = resume.all_bullets()
     for loc, text in bullets:
         issues.extend(check_bullet(loc, text))
+    if len(bullets) >= 3:
+        pct = 100 * sum(bool(_METRIC.search(t)) for _, t in bullets) / len(bullets)
+        if pct < 40:
+            issues.append(Issue(severity="high" if pct < 15 else "medium", category="bullets", location="work",
+                                message=f"Only {pct:.0f}% of bullets show a measurable result.",
+                                hint="Aim for at least half: users, traffic, %, time saved, pages, releases, incidents, team size."))
 
     # skills
     skill_count = sum(1 + len(s.keywords) for s in resume.skills)
