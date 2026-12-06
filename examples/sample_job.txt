@@ -1,0 +1,11 @@
+Senior Backend Engineer - Payments
+
+We're looking for a backend engineer to scale our payments platform.
+
+Requirements:
+- 4+ years building backend services in Go or Python
+- Strong experience with PostgreSQL and Redis
+- Microservices and distributed systems in production
+- Kubernetes, Docker and AWS
+- CI/CD and test automation
+- Nice to have: Kafka, Terraform

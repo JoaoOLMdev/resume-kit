@@ -1,0 +1,124 @@
+# resume-kit
+
+**Bring your own AI agent to read, score and improve resumes and LinkedIn profiles.**
+
+resume-kit is not an app and doesn't call any LLM. It handles the parts AI is unreliable at:
+parsing files, a strict schema, consistent scoring, job-keyword matching and clean rendering.
+Your agent (Claude Code, Claude Desktop, Cursor, any MCP client, or your own code) does the
+reasoning and writing.
+
+```
+your agent ──MCP──▶ resume-kit: parse · validate · score · match · render
+     │                       ▲
+     └── rewrites bullets ───┘  (check_bullets verifies the rewrites)
+```
+
+## Install
+
+```bash
+pip install "resume-kit[mcp]"          # core + MCP server
+pip install "resume-kit[all]"          # + PDF export
+playwright install chromium            # only for PDF export
+```
+
+From source:
+
+```bash
+git clone https://github.com/<you>/resume-kit && cd resume-kit
+pip install -e ".[mcp,dev]"
+pytest
+```
+
+## Use it with an AI agent (MCP)
+
+**Claude Code**
+
+```bash
+claude mcp add resume-kit -- resume-kit-mcp
+```
+
+**Claude Desktop / Cursor / other MCP clients**: add this to the client's MCP config:
+
+```json
+{ "mcpServers": { "resume-kit": { "command": "resume-kit-mcp" } } }
+```
+
+Then just ask:
+
+> Improve my resume at ~/Downloads/cv.pdf
+
+> Tailor ~/cv.json to this job: <paste job description>
+
+> Here's my LinkedIn export (Profile.pdf). Rewrite my headline and About section.
+
+### Tools
+
+| Tool | What it does |
+|---|---|
+| `parse_resume` | Reads .pdf, .docx, .txt, .md or a LinkedIn .zip: raw text, sections, warnings, and a structured resume for LinkedIn exports |
+| `get_resume_schema` | The JSON schema (based on [JSON Resume](https://jsonresume.org/schema)) the agent fills |
+| `validate_resume` | Validates and normalizes a structured resume |
+| `score_resume` | 0-100 score, category scores, prioritized issues with location and fix hints |
+| `score_raw_text` | Quick ATS checks before structuring |
+| `check_bullets` | Checks proposed bullet rewrites |
+| `match_job` | Match % plus matched and missing keywords for a job description |
+| `save_resume` / `render_resume` | Save JSON; export HTML, Markdown or PDF (ATS-safe template) |
+
+### Prompts
+
+`guidelines`, `improve_resume`, `tailor_to_job` and `optimize_linkedin` are step-by-step workflows
+in [`src/resume_kit/prompts/`](src/resume_kit/prompts). They're plain markdown: improve them and the agent improves.
+
+## Use it without MCP
+
+```bash
+resume-kit score examples/sample_resume.json
+resume-kit match examples/sample_resume.json examples/sample_job.txt
+resume-kit parse linkedin-export.zip -o me.json
+resume-kit render me.json me.html            # or .md / .pdf
+resume-kit prompt improve_resume             # paste into any chat AI
+```
+
+Python:
+
+```python
+from resume_kit import parse_file, score_resume, match_job
+
+result = parse_file("Profile.pdf")           # LinkedIn PDF -> structured resume
+report = score_resume(result.resume)
+print(report.summary())
+```
+
+## Getting your LinkedIn data
+
+LinkedIn has no public API for full profiles, and resume-kit doesn't scrape. You export your own data:
+
+- **Profile PDF** (instant): your profile -> **More** -> **Save to PDF**
+- **Data archive** (most complete, a few minutes): **Settings -> Data privacy -> Get a copy of your data**, then pass the ZIP
+
+## Privacy
+
+Everything runs locally. resume-kit sends nothing anywhere: your agent decides what goes to its model.
+
+## Project layout
+
+```
+src/resume_kit/
+  schema.py          Resume model (JSON Resume based)
+  parsers/           pdf, word (.docx), linkedin_pdf, linkedin_zip
+  scoring/           rule-based checks + word lists (extend them!)
+  matching.py        job description keyword matching
+  render.py          HTML / Markdown / PDF output, templates/ for HTML
+  prompts/           agent workflows (markdown)
+  mcp_server.py      MCP tools + prompts
+  cli.py             command line
+```
+
+## Contributing
+
+Good first contributions: more languages in `scoring/wordlists.py` and section headings in
+`parsers/base.py`, new templates in `templates/`, LinkedIn PDF layout fixes (with an anonymized sample).
+
+## License
+
+MIT

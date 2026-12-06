@@ -1,0 +1,106 @@
+"""Command-line interface. Works without any AI: parse, score, match and render."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import typer
+
+from resume_kit import render
+from resume_kit.matching import match_job
+from resume_kit.parsers import parse_file
+from resume_kit.prompts import list_prompts, load_prompt
+from resume_kit.schema import Resume, json_schema
+from resume_kit.scoring import score_resume, score_text
+
+app = typer.Typer(help="Parse, score and improve resumes and LinkedIn profiles.", no_args_is_help=True)
+
+
+def _load_resume(path: Path) -> tuple[Resume | None, str]:
+    """Load a structured resume from .json, or parse any other file."""
+    if path.suffix.lower() == ".json":
+        r = Resume.model_validate_json(path.read_text(encoding="utf-8"))
+        return r, r.plain_text()
+    result = parse_file(path)
+    return result.resume, result.raw_text
+
+
+def _echo_json(data) -> None:
+    typer.echo(json.dumps(data, indent=2, ensure_ascii=False))
+
+
+@app.command()
+def parse(path: Path, output: Path = typer.Option(None, "-o", help="Write the structured resume JSON here")):
+    """Extract text, sections and (for LinkedIn exports) a structured resume."""
+    result = parse_file(path)
+    if output:
+        if not result.resume:
+            raise typer.BadParameter("This file has no automatic structure; use an agent to structure raw_text.")
+        output.write_text(result.resume.model_dump_json(indent=2), encoding="utf-8")
+        typer.echo(f"Saved {output}")
+    else:
+        _echo_json(result.model_dump())
+
+
+@app.command()
+def score(path: Path, as_json: bool = typer.Option(False, "--json")):
+    """Score a resume (.json, .pdf, .docx, .txt, .md or LinkedIn .zip)."""
+    resume, text = _load_resume(path)
+    report = score_resume(resume) if resume else score_text(text)
+    if as_json:
+        _echo_json(report.model_dump())
+        return
+    typer.echo(report.summary())
+    if not resume:
+        typer.echo("(raw-text checks only; structure the resume to JSON for the full analysis)")
+    typer.echo("  " + "  ".join(f"{k}:{v}" for k, v in report.category_scores.items()))
+    for i in report.issues:
+        typer.echo(f"\n[{i.severity.upper()}] {i.category} @ {i.location}: {i.message}")
+        if i.text:
+            typer.echo(f"    \"{i.text[:120]}\"")
+        if i.hint:
+            typer.echo(f"    -> {i.hint}")
+
+
+@app.command()
+def match(path: Path, job: Path = typer.Argument(..., help="Text file with the job description")):
+    """Compare a resume with a job description."""
+    resume, text = _load_resume(path)
+    result = match_job(resume or text, job.read_text(encoding="utf-8"))
+    typer.echo(f"Match: {result.match_pct}%")
+    typer.echo(f"Matched: {', '.join(result.matched) or '-'}")
+    typer.echo(f"Missing: {', '.join(result.missing) or '-'}")
+
+
+@app.command("render")
+def render_cmd(path: Path, output: Path, template: str = "classic"):
+    """Render a resume JSON to .html, .md or .pdf (by output extension)."""
+    resume = Resume.model_validate_json(path.read_text(encoding="utf-8"))
+    ext = output.suffix.lower()
+    if ext == ".pdf":
+        render.to_pdf(resume, output, template)
+    elif ext == ".md":
+        output.write_text(render.to_markdown(resume), encoding="utf-8")
+    else:
+        output.write_text(render.to_html(resume, template), encoding="utf-8")
+    typer.echo(f"Saved {output}")
+
+
+@app.command()
+def schema():
+    """Print the resume JSON Schema."""
+    _echo_json(json_schema())
+
+
+@app.command()
+def prompt(name: str = typer.Argument(None, help="Prompt name; omit to list them")):
+    """Print a prompt pack (paste it into any chat AI if you don't use MCP)."""
+    if not name:
+        typer.echo("\n".join(list_prompts()))
+    else:
+        typer.echo(load_prompt(name))
+
+
+if __name__ == "__main__":
+    app()

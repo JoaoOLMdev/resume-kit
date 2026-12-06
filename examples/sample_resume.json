@@ -1,0 +1,38 @@
+{
+  "basics": {
+    "name": "Alex Rivera",
+    "label": "Software Engineer",
+    "email": "alex.rivera@example.com",
+    "phone": "",
+    "summary": "Passionate and results-driven software engineer and team player with experience building web applications.",
+    "location": { "city": "Lisbon, Portugal" },
+    "profiles": []
+  },
+  "work": [
+    {
+      "name": "Acme Payments",
+      "position": "Backend Engineer",
+      "startDate": "2021-03",
+      "endDate": "",
+      "highlights": [
+        "Responsible for the checkout API.",
+        "Migrated the billing service from a Django monolith to Go microservices, cutting p95 latency from 900ms to 180ms.",
+        "Helped the team with code reviews.",
+        "I worked on improving our CI pipeline"
+      ]
+    },
+    {
+      "name": "Startly",
+      "position": "Junior Developer",
+      "startDate": "2019-01",
+      "endDate": "2021-02",
+      "highlights": []
+    }
+  ],
+  "education": [
+    { "institution": "University of Lisbon", "studyType": "BSc", "area": "Computer Science", "startDate": "2015", "endDate": "2019" }
+  ],
+  "skills": [
+    { "name": "Backend", "keywords": ["Python", "Go", "Django", "PostgreSQL", "Docker"] }
+  ]
+}

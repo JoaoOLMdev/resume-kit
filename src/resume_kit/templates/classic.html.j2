@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>{{ r.basics.name }} - Resume</title>
+<style>
+  /* ATS-safe: single column, real text, standard headings, no tables or images */
+  @page { size: A4; margin: 16mm 18mm; }
+  body { font-family: "Helvetica Neue", Arial, sans-serif; font-size: 10.5pt; line-height: 1.4; color: #111; max-width: 800px; margin: 0 auto; }
+  h1 { font-size: 22pt; margin: 0; }
+  .label { font-size: 12pt; color: #444; margin: 2px 0 6px; }
+  .contact { font-size: 9.5pt; color: #444; }
+  h2 { font-size: 11pt; text-transform: uppercase; letter-spacing: .06em; border-bottom: 1px solid #999; padding-bottom: 2px; margin: 16px 0 6px; }
+  .item { margin-bottom: 10px; break-inside: avoid; }
+  .row { display: flex; justify-content: space-between; gap: 12px; }
+  .title { font-weight: 600; }
+  .meta { color: #555; font-size: 9.5pt; white-space: nowrap; }
+  ul { margin: 4px 0 0; padding-left: 18px; }
+  li { margin-bottom: 2px; }
+  p { margin: 4px 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>{{ r.basics.name }}</h1>
+  {% if r.basics.label %}<div class="label">{{ r.basics.label }}</div>{% endif %}
+  <div class="contact">
+    {{ [r.basics.email, r.basics.phone, r.basics.location.city, r.basics.url] | select | join(" | ") }}
+    {% for p in r.basics.profiles %} | {{ p.url or p.username }}{% endfor %}
+  </div>
+</header>
+
+{% if r.basics.summary %}<h2>Summary</h2><p>{{ r.basics.summary }}</p>{% endif %}
+
+{% if r.work %}<h2>Experience</h2>
+{% for w in r.work %}<div class="item">
+  <div class="row"><span class="title">{{ w.position }}{% if w.name %} - {{ w.name }}{% endif %}</span>
+  <span class="meta">{{ w.startDate | fmt_date }} - {{ (w.endDate | fmt_date) or "Present" }}</span></div>
+  {% if w.location %}<div class="meta">{{ w.location }}</div>{% endif %}
+  {% if w.summary %}<p>{{ w.summary }}</p>{% endif %}
+  {% if w.highlights %}<ul>{% for h in w.highlights %}<li>{{ h }}</li>{% endfor %}</ul>{% endif %}
+</div>{% endfor %}{% endif %}
+
+{% if r.projects %}<h2>Projects</h2>
+{% for p in r.projects %}<div class="item">
+  <div class="title">{{ p.name }}{% if p.url %} <span class="meta">{{ p.url }}</span>{% endif %}</div>
+  {% if p.description %}<p>{{ p.description }}</p>{% endif %}
+  {% if p.highlights %}<ul>{% for h in p.highlights %}<li>{{ h }}</li>{% endfor %}</ul>{% endif %}
+</div>{% endfor %}{% endif %}
+
+{% if r.education %}<h2>Education</h2>
+{% for e in r.education %}<div class="item row">
+  <span><span class="title">{{ e.institution }}</span>{% if e.studyType or e.area %} - {{ [e.studyType, e.area] | select | join(", ") }}{% endif %}</span>
+  <span class="meta">{{ [e.startDate | fmt_date, e.endDate | fmt_date] | select | join(" - ") }}</span>
+</div>{% endfor %}{% endif %}
+
+{% if r.skills %}<h2>Skills</h2>
+<p>{% for s in r.skills %}{{ s.name }}{% if s.keywords %}: {{ s.keywords | join(", ") }}{% endif %}{% if not loop.last %}{{ " | " if s.keywords else ", " }}{% endif %}{% endfor %}</p>{% endif %}
+
+{% if r.certificates %}<h2>Certifications</h2>
+<ul>{% for c in r.certificates %}<li>{{ c.name }}{% if c.issuer %} - {{ c.issuer }}{% endif %}{% if c.date %} ({{ c.date | fmt_date }}){% endif %}</li>{% endfor %}</ul>{% endif %}
+
+{% if r.languages %}<h2>Languages</h2>
+<p>{% for l in r.languages %}{{ l.language }}{% if l.fluency %} ({{ l.fluency }}){% endif %}{% if not loop.last %}, {% endif %}{% endfor %}</p>{% endif %}
+</body>
+</html>
