@@ -9,7 +9,7 @@ import pytest
 
 from resume_kit import match_job, parse_file, score_resume
 from resume_kit.parsers.base import split_sections
-from resume_kit.render import to_html, to_markdown
+from resume_kit.render import detect_language, to_html, to_markdown
 from resume_kit.schema import Resume
 from resume_kit.scoring.rules import check_bullet
 
@@ -54,7 +54,18 @@ def test_split_sections():
 def test_render(sample):
     html = to_html(sample)
     assert "Alex Rivera" in html and "Mar 2021" in html and "Present" in html
-    assert "## Experience" in to_markdown(sample)
+    md = to_markdown(sample)
+    assert "## Experience" in md and "**Backend:** Python, Go" in md
+
+
+def test_render_portuguese(sample):
+    sample.work[0].highlights = ["Desenvolvi a integração de pagamentos com uma equipe de cinco pessoas."]
+    sample.basics.summary = "Desenvolvedor com experiência em sistemas de pagamento e integração de APIs."
+    assert detect_language(sample) == "pt"
+    html = to_html(sample)
+    assert "Experiência Profissional" in html and "mar 2021" in html and "Atual" in html
+    assert "Summary" not in html
+    assert "Experience" in to_html(sample, lang="en")
 
 
 def test_linkedin_zip(tmp_path):

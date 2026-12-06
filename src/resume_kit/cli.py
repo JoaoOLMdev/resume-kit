@@ -74,16 +74,17 @@ def match(path: Path, job: Path = typer.Argument(..., help="Text file with the j
 
 
 @app.command("render")
-def render_cmd(path: Path, output: Path, template: str = "classic"):
+def render_cmd(path: Path, output: Path, template: str = "classic",
+               lang: str = typer.Option("auto", help="Heading/date language: auto, en, pt, es")):
     """Render a resume JSON to .html, .md or .pdf (by output extension)."""
     resume = Resume.model_validate_json(path.read_text(encoding="utf-8"))
     ext = output.suffix.lower()
     if ext == ".pdf":
-        render.to_pdf(resume, output, template)
+        render.to_pdf(resume, output, template, lang)
     elif ext == ".md":
-        output.write_text(render.to_markdown(resume), encoding="utf-8")
+        output.write_text(render.to_markdown(resume, lang), encoding="utf-8")
     else:
-        output.write_text(render.to_html(resume, template), encoding="utf-8")
+        output.write_text(render.to_html(resume, template, lang), encoding="utf-8")
     typer.echo(f"Saved {output}")
 
 
