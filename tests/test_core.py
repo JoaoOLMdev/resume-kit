@@ -172,6 +172,8 @@ def test_publish_to_output_folder(tmp_path, sample):
     assert path == (tmp_path / "alex-rivera" / "alex-rivera-cv-en.md").resolve()
     saved = Resume.model_validate_json((tmp_path / "alex-rivera" / "resume-en.json").read_text(encoding="utf-8"))
     assert saved == sample
+    tailored = publish(sample, fmt="md", lang="en", out_dir=tmp_path, variant="Acme Corp")
+    assert tailored.name == "alex-rivera-cv-en-acme-corp.md" and path.exists()
 
 
 def test_style_flags_filler_and_monotony(sample):
@@ -191,3 +193,13 @@ def test_concrete_bullet_without_number_is_low_severity():
     vague = check_bullet("b", "Worked on improvements to the website components.")
     assert [i.severity for i in deep if "No number" in i.message] == ["low"]
     assert any(i.severity == "medium" and "few concrete details" in i.message for i in vague)
+
+
+def test_match_job_portuguese_list_and_versions(sample):
+    sample.skills[0].keywords += ["CSS3", "MySQL"]
+    jd = ("Requisitos: PHP 8+; Laravel; SQL e PostgreSQL; HTML, CSS e JavaScript.\n"
+          "Realizar testes; Auxiliar o time; métodos GET e POST.")
+    result = match_job(sample, jd)
+    assert {"css", "sql"} <= set(result.matched)
+    assert "laravel" in result.missing
+    assert not {"realizar", "auxiliar", "get", "post"} & set(result.job_keywords)

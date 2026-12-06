@@ -23,6 +23,8 @@ python -m venv .venv && .venv/Scripts/python -m pip install -e ".[mcp,dev]"   # 
 .venv/Scripts/ruff check src tests            # lint (add --fix); project rules in pyproject.toml
 .venv/Scripts/resume-kit score examples/sample_resume.json
 .venv/Scripts/resume-kit render examples/sample_resume.json   # publishes to output/<name>/
+.venv/Scripts/resume-kit render tailored.json --variant acme      # job-tailored copy, keeps the general one
+.venv/Scripts/resume-kit match resume.json job.txt
 .venv/Scripts/resume-kit-mcp                                  # MCP server (stdio)
 ```
 
@@ -82,13 +84,20 @@ Key subtleties, each one a real bug fixed before:
   (75→68), mostly in "experience". Treat external scores and their category breakdowns as the ground
   truth. Never trade real numbers for prose.
 
+### Matching (`matching.py`)
+Keywords = `KNOWN_TERMS` found in the job text + capitalised words that aren't sentence openers.
+Portuguese job ads separate list items with ";", so a word after `.:;!?` is skipped *unless* it's a list
+item (followed by `;`, `,`, `(`). That's how "Realizar testes" gets skipped while "Laravel;" is kept.
+`_same_skill` matches version suffixes (css~css3), SQL dialects (sql~mysql) and fuzzy variants.
+Company and product names still show up as "missing": ignore them when reading the result.
+
 ### Rendering (`render.py`)
 Headings, month names and "Present" come from `LABELS`/`MONTHS` per language. `lang="auto"` runs
 `detect_language` (en/pt/es word counts). `to_pdf` uses Playwright if installed, otherwise an installed
-**Chrome/Edge headless** (`--print-to-pdf`). `publish()` writes `output/<slug>/<slug>-cv-<lang>.<fmt>`
-plus `resume-<lang>.json` (the source of truth to edit and re-render). Templates must stay ATS-safe:
-single column, real text, no tables or images. Check that a real resume still fits **one page** after
-changing spacing.
+**Chrome/Edge headless** (`--print-to-pdf`). `publish()` writes `output/<slug>/<slug>-cv-<lang>[-<variant>].<fmt>`
+plus `resume-<lang>[-<variant>].json` (the source of truth to edit and re-render). Templates must stay ATS-safe:
+single column, real text, no tables or images. `h2` has `break-after: avoid` so a heading never ends a
+page alone. Check that a real resume still fits **one page** after changing spacing.
 
 ### Skill + agent
 `skills/` and `agents/` are the sources. `.claude/skills/resume-coach` and `.claude/agents` are local

@@ -26,7 +26,7 @@ KNOWN_TERMS = [
     "unit testing", "test automation", "agile", "scrum", "kanban", "devops", "terraform", "kubernetes",
     "docker", "aws", "gcp", "azure", "sql", "postgresql", "mysql", "mongodb", "redis", "kafka",
     "spark", "airflow", "dbt", "snowflake", "python", "java", "javascript", "typescript", "go", "rust",
-    "ruby", "php", "kotlin", "swift", "react", "angular", "django", "flask", "fastapi", "pandas",
+    "ruby", "php", "laravel", "eloquent", "blade", "artisan", "symfony", "wordpress", "drupal", "github", "gitlab", "json", "http", "oop", "kotlin", "swift", "react", "angular", "django", "flask", "fastapi", "pandas",
     "pytorch", "tensorflow", "llm", "llms", "rag", "figma", "excel", "salesforce", "sap", "jira",
     "seo", "sem", "crm", "erp", "saas", "b2b", "b2c", "linux", "git", "html", "css", "tableau",
 ]
@@ -39,7 +39,7 @@ plus bonus required preferred requirements responsibilities about who what how w
 other new including include such etc using use used within across into over more than least job
 company candidate looking join help build make well also all any each both very highly e.g i.e
 nice senior junior mid lead staff principal intern engineer developer manager specialist analyst
-remote hybrid onsite benefits salary we're you'll
+remote hybrid onsite benefits salary we're you'll get post put delete patch head options
 """.split())
 
 
@@ -61,17 +61,32 @@ def extract_keywords(text: str, extra_terms: list[str] | None = None, top_n: int
     parts_of_found = {p for t in found for p in re.split(r"[\s/]", t)}
     def starts_sentence(pos: int) -> bool:
         before = text[:pos].rsplit("\n", 1)[-1].strip()
-        return before in {"", "-", "*", "•"} or before[-1] in ".:!?"
+        return before in {"", "-", "*", "•"} or before[-1] in ".:;!?"
+
+    def is_list_item(end: int) -> bool:
+        # "Laravel;" / "Laravel," / "Laravel (rotas...)" is an item in a list, not a sentence-opening verb
+        after = text[end:end + 2].lstrip(" ")
+        return not after or after[0] in ";,()\n—-"
 
     candidates = [
         m.group(1) for m in re.finditer(r"\b([A-Z][a-zA-Z0-9+#.]{1,20})\b", text)
-        if m.group(1).isupper() or not starts_sentence(m.start())
+        if m.group(1).isupper() or not starts_sentence(m.start()) or is_list_item(m.end())
     ]
     counts = Counter(c.lower().rstrip(".") for c in candidates)
     for word, _ in counts.most_common():
         if word not in _STOPWORDS and len(word) > 1 and word not in found and word not in parts_of_found:
             found.append(word)
     return found[:top_n]
+
+
+def _same_skill(kw: str, tok: str, threshold: int) -> bool:
+    """'css' ~ 'css3' (version suffix), 'sql' ~ 'mysql'/'postgresql' (SQL dialects),
+    'postgres' ~ 'postgresql' (fuzzy)."""
+    if tok.startswith(kw) and tok[len(kw):].replace(".", "").isdigit():
+        return True
+    if kw == "sql" and tok.endswith("sql"):
+        return True
+    return abs(len(tok) - len(kw)) <= 3 and fuzz.ratio(kw, tok) >= threshold
 
 
 def match_job(resume: Resume | str, job_description: str, extra_terms: list[str] | None = None,
@@ -84,8 +99,8 @@ def match_job(resume: Resume | str, job_description: str, extra_terms: list[str]
     for kw in keywords:
         if (" " in kw and kw in resume_text) or kw in resume_tokens:
             matched.append(kw)
-        elif any(fuzz.ratio(kw, tok) >= threshold for tok in resume_tokens if abs(len(tok) - len(kw)) <= 3):
-            matched.append(kw)  # e.g. "postgres" vs "postgresql"
+        elif any(_same_skill(kw, tok, threshold) for tok in resume_tokens):
+            matched.append(kw)
         else:
             missing.append(kw)
     pct = round(100 * len(matched) / len(keywords), 1) if keywords else 0.0

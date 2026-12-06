@@ -186,15 +186,18 @@ def slugify(text: str) -> str:
 
 
 def publish(resume: Resume, fmt: str = "pdf", lang: str = "auto", template: str = "classic",
-            out_dir: str | Path = DEFAULT_OUTPUT_DIR) -> Path:
-    """Write the final version to <out_dir>/<name>/: '<name>-cv-<lang>.<fmt>' plus 'resume-<lang>.json'
-    (the source of truth to edit and re-render later). Re-publishing overwrites the previous final version."""
+            out_dir: str | Path = DEFAULT_OUTPUT_DIR, variant: str = "") -> Path:
+    """Write the final version to <out_dir>/<name>/: '<name>-cv-<lang>[-<variant>].<fmt>' plus
+    'resume-<lang>[-<variant>].json' (the source of truth to edit and re-render later).
+    `variant` names a tailored version (e.g. the company) so it doesn't overwrite the general one.
+    Re-publishing the same lang + variant overwrites it."""
     lang = _resolve_lang(resume, lang)
     slug = slugify(resume.basics.name)
+    suffix = f"{lang}-{slugify(variant)}" if variant else lang
     folder = Path(out_dir) / slug
     folder.mkdir(parents=True, exist_ok=True)
-    (folder / f"resume-{lang}.json").write_text(resume.model_dump_json(indent=2), encoding="utf-8")
-    target = folder / f"{slug}-cv-{lang}.{fmt}"
+    (folder / f"resume-{suffix}.json").write_text(resume.model_dump_json(indent=2), encoding="utf-8")
+    target = folder / f"{slug}-cv-{suffix}.{fmt}"
     if fmt == "pdf":
         return to_pdf(resume, target, template, lang)
     if fmt == "md":

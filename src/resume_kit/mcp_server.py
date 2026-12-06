@@ -113,13 +113,14 @@ def save_resume(resume: dict[str, Any], path: str) -> str:
 @mcp.tool()
 def render_resume(resume: dict[str, Any] | str, output_path: str | None = None,
                   fmt: Literal["html", "md", "pdf"] = "pdf", template: str = "classic",
-                  lang: Literal["auto", "en", "pt", "es"] = "auto") -> str:
+                  lang: Literal["auto", "en", "pt", "es"] = "auto", variant: str = "") -> str:
     """Render a resume to an ATS-safe PDF, HTML or Markdown file. Headings and dates follow `lang`
     ('auto' detects the resume's language). PDF uses Playwright or an installed Chrome/Edge.
-    Omit output_path for the final version: it goes to output/<name>/ with the resume JSON beside it."""
+    Omit output_path for the final version: it goes to output/<name>/ with the resume JSON beside it.
+    Pass `variant` (e.g. the company name) for a version tailored to one job, so the general one is kept."""
     r = _load(resume)
     if output_path is None:
-        return str(render.publish(r, fmt, lang, template))
+        return str(render.publish(r, fmt, lang, template, variant=variant))
     out = Path(output_path)
     if fmt == "pdf":
         return str(render.to_pdf(r, out, template, lang).resolve())

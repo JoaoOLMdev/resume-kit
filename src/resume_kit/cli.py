@@ -81,12 +81,13 @@ def render_cmd(
     lang: str = typer.Option("auto", help="Heading/date language: auto, en, pt, es"),
     fmt: str = typer.Option("pdf", "--format", help="Format when publishing to the output folder: pdf, html, md"),
     out_dir: Path = typer.Option(render.DEFAULT_OUTPUT_DIR, help="Output folder used when OUTPUT is omitted"),
+    variant: str = typer.Option("", help="Name of a tailored version (e.g. the company), kept beside the general one"),
 ):
     """Render a resume JSON. With OUTPUT, writes that file; without it, publishes the final version
     to <out-dir>/<name>/ (file + the resume JSON it came from)."""
     resume = Resume.model_validate_json(path.read_text(encoding="utf-8"))
     if output is None:
-        typer.echo(f"Saved {render.publish(resume, fmt, lang, template, out_dir)}")
+        typer.echo(f"Saved {render.publish(resume, fmt, lang, template, out_dir, variant)}")
         return
     ext = output.suffix.lower()
     if ext == ".pdf":
