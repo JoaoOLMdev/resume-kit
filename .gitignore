@@ -16,3 +16,7 @@ build/
 
 # local Claude Code config (the skill source lives in skills/)
 .claude/
+
+# final resumes (personal data): output/<name>/ - see output/README.md
+output/*
+!output/README.md

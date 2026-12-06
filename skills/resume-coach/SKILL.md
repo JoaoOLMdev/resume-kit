@@ -1,6 +1,6 @@
 ---
 name: resume-coach
-description: Improve a resume/CV or LinkedIn profile with resume-kit by interviewing the user while the analysis runs - asks short multiple-choice questions (target role, metrics, dates) in small batches as issues are found, then rewrites with the real answers instead of [X] placeholders. Use this whenever the user wants to improve, review, score, fix, rewrite or tailor a resume, CV, currículo or LinkedIn profile, asks why their resume got a low ATS score, or shares a resume PDF/DOCX or LinkedIn export - even if they don't mention resume-kit or ask for questions.
+description: Improve a resume/CV or LinkedIn profile with resume-kit by interviewing the user while the analysis runs - asks short multiple-choice questions (target role, biggest deliverable per role, metrics, dates) in small batches as issues are found, rewrites with the real answers instead of [X] placeholders, and publishes the final PDF. Use this whenever the user wants to improve, review, score, fix, rewrite or tailor a resume, CV, currículo or LinkedIn profile, asks why their resume got a low ATS score, or shares a resume PDF/DOCX or LinkedIn export - even if they don't mention resume-kit or ask for questions.
 ---
 
 # Resume coach
@@ -15,7 +15,7 @@ Use whichever resume-kit interface is available:
 - **MCP tools** (`parse_resume`, `score_resume`, `check_bullets`, `match_job`, `render_resume`, ...) when the resume-kit MCP server is connected.
 - **CLI** otherwise: `resume-kit parse|score|match|render|schema` (from the project's `.venv` if it isn't on PATH).
 
-Keep the user's resume files and drafts **outside any git repository** (e.g. a scratch/temp folder or a folder the user picks). They are personal data, and an accidental commit would publish them.
+Keep the user's resume files and drafts out of version control. Working drafts go in a scratch/temp folder; final versions go in resume-kit's `output/` folder, which is git-ignored. They are personal data, and an accidental commit would publish them.
 
 ## Asking questions
 
@@ -53,9 +53,19 @@ If the user has both a CV and a LinkedIn export (e.g. `Profile.pdf` or a LinkedI
 - If the parser returned `resume: null` (any non-LinkedIn file), fill the resume schema from `raw_text` **with the user's exact wording**, then validate. Don't improve anything yet. The "before" score needs to be honest.
 - Score it. Give the user one short status line (score, top 2-3 problems), not a full report. They're mid-interview.
 
-### 3. Gap rounds (interleaved with the work)
+### 3. Highlight round: the biggest deliverable per role
 
-Turn score issues into questions, using `references/question-bank.md`:
+Do this before fixing individual bullets. Score issues only show what is *wrong* with existing bullets. They can't surface the achievement the user never wrote down, and that achievement is usually the strongest line on the resume. Recruiters skim the first bullet of each role, and ATS scanners reward specific, concrete deliverables. So for the 2-3 most recent roles or projects, ask:
+
+> "What was your biggest deliverable at <role / project>?"
+
+This question is open-ended, but don't leave it blank. Offer **2-3 concrete candidates drawn from the resume and LinkedIn**, phrased as deliverables ("the X component library", "the Y migration", "launching the Z pages"), plus a "None of these stand out" option. The automatic "Other" field takes the real answer when it's something else. Users find it far easier to recognize or correct a candidate than to recall from nothing.
+
+In the **next** round, ask the 1-2 follow-ups that turn the deliverable into a strong bullet (see the question bank): who used it or how big it was, and what changed because of it. Then write it as the **first bullet** of that role.
+
+### 4. Gap rounds (interleaved with the work)
+
+Turn the remaining score issues into questions, using `references/question-bank.md`:
 
 | Issue found | Question to ask |
 |---|---|
@@ -66,16 +76,19 @@ Turn score issues into questions, using `references/question-bank.md`:
 
 Pace it so the user rarely waits for you and you rarely wait for them:
 - After each round of answers, **immediately rewrite the bullets those answers unlock**, run `check_bullets` on them, and show a compact before → after for that batch. Then ask the next round.
+- When the user wants to cut a role, check what that costs first: total years of experience, a visible date gap, a summary that would no longer be true. If it costs something, offer "keep one short line" (title, dates, best bullet) against "cut fully" in the next round. ATS scanners count experience from dates, so a cut role can lower the score even when it isn't relevant.
 - Don't ask about things that will be cut anyway (e.g. a "Stack:" bullet that moves to Skills) or about roles older than about 10 years.
-- Stop asking when the remaining issues are low-severity, or after about 3 rounds. Note what is left instead of pushing on.
+- Stop asking when the remaining issues are low-severity, or after about 4 rounds in total (highlight rounds included). Note what is left instead of pushing on.
 
-### 4. Finish
+### 5. Finish
 
-1. Rewrite the headline and summary using everything learned (target role, strongest numbers).
+1. Rewrite the headline and summary using everything learned (target role, strongest deliverables and numbers).
 2. If a job description was given, run `match_job`. Ask **one** round on which missing keywords the user genuinely has, and use only those.
 3. Score the final version and show **before → after** (overall and per category).
-4. Save the JSON and render it (HTML/PDF/Markdown, as the user prefers). Say where the files are, using full paths.
+4. Publish the final version: `resume-kit render <resume.json>` with no output path (or `render_resume` without `output_path`). This writes the PDF and the resume JSON to `output/<name>/`, a git-ignored folder. Render in the language the user chose; use `--lang` only to override auto-detection. Give the full path of the PDF.
 5. List anything still open: remaining placeholders, and CV/LinkedIn inconsistencies the user should fix on LinkedIn too.
+
+If the user comes back with a new external ATS score (e.g. "JobStep gave it 75"), ask whether the scanner listed specific complaints. Fix those first: they are the most direct signal of what is still missing.
 
 ## Writing rules (summary)
 

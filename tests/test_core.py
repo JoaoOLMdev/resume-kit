@@ -9,7 +9,7 @@ import pytest
 
 from resume_kit import match_job, parse_file, score_resume
 from resume_kit.parsers.base import split_sections
-from resume_kit.render import detect_language, to_html, to_markdown
+from resume_kit.render import detect_language, publish, slugify, to_html, to_markdown
 from resume_kit.schema import Resume
 from resume_kit.scoring.rules import check_bullet
 
@@ -164,3 +164,11 @@ def test_parse_generic_pdf(tmp_path, sample):
 
 def test_schema_roundtrip(sample):
     assert Resume.model_validate(json.loads(sample.model_dump_json())) == sample
+
+
+def test_publish_to_output_folder(tmp_path, sample):
+    assert slugify("Zoë Núñez Gonçalves") == "zoe-nunez-goncalves"
+    path = publish(sample, fmt="md", lang="en", out_dir=tmp_path)
+    assert path == (tmp_path / "alex-rivera" / "alex-rivera-cv-en.md").resolve()
+    saved = Resume.model_validate_json((tmp_path / "alex-rivera" / "resume-en.json").read_text(encoding="utf-8"))
+    assert saved == sample

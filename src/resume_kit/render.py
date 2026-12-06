@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import calendar
+import re
 import shutil
 import subprocess
 import tempfile
+import unicodedata
 from pathlib import Path
 
 from jinja2 import Environment, PackageLoader, select_autoescape
@@ -172,3 +174,33 @@ def to_pdf(resume: Resume, output: str | Path, template: str = "classic", lang: 
         page.pdf(path=str(output), format="A4", prefer_css_page_size=True, print_background=True)
         browser.close()
     return output
+
+
+DEFAULT_OUTPUT_DIR = Path("output")
+
+
+def slugify(text: str) -> str:
+    """'Zoë Núñez Gonçalves' -> 'zoe-nunez-goncalves'."""
+    ascii_text = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode()
+    return re.sub(r"[^a-z0-9]+", "-", ascii_text.lower()).strip("-") or "resume"
+
+
+def publish(resume: Resume, fmt: str = "pdf", lang: str = "auto", template: str = "classic",
+            out_dir: str | Path = DEFAULT_OUTPUT_DIR) -> Path:
+    """Write the final version to <out_dir>/<name>/: '<name>-cv-<lang>.<fmt>' plus 'resume-<lang>.json'
+    (the source of truth to edit and re-render later). Re-publishing overwrites the previous final version."""
+    lang = _resolve_lang(resume, lang)
+    slug = slugify(resume.basics.name)
+    folder = Path(out_dir) / slug
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / f"resume-{lang}.json").write_text(resume.model_dump_json(indent=2), encoding="utf-8")
+    target = folder / f"{slug}-cv-{lang}.{fmt}"
+    if fmt == "pdf":
+        return to_pdf(resume, target, template, lang)
+    if fmt == "md":
+        target.write_text(to_markdown(resume, lang), encoding="utf-8")
+    elif fmt == "html":
+        target.write_text(to_html(resume, template, lang), encoding="utf-8")
+    else:
+        raise ValueError(f"Unsupported format '{fmt}': use pdf, html or md")
+    return target.resolve()

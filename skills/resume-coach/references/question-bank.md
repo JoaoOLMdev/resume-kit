@@ -4,7 +4,7 @@ Templates for AskUserQuestion. Adapt the wording to the bullet and the user's la
 each question self-contained (role + a few words of the bullet). Headers must be at most 12 characters.
 "Other" is added automatically, so never include it; always include a skip option.
 
-Contents: 1. Intake - 2. Metrics by bullet type - 3. Consistency - 4. Job keywords - 5. Example round
+Contents: 1. Intake - 1b. Biggest deliverable - 2. Metrics by bullet type - 3. Consistency - 4. Job keywords - 5. Example round
 
 ## 1. Intake (round 1, asked while parsing)
 
@@ -14,6 +14,34 @@ Contents: 1. Intake - 2. Metrics by bullet type - 3. Consistency - 4. Job keywor
 | Target role | What role are you aiming for? | <guess 1 from file> / <guess 2: more senior> / Career change |
 | Language | Which language should the final resume be in? | Same as now / Portuguese / English / Both versions |
 | Job post | Do you have a job description to tailor to? | Yes, I'll paste it / No specific job |
+
+## 1b. Biggest deliverable (highlight round)
+
+One question per recent role or project (up to 3 roles in a round). Build the options from what the
+resume and LinkedIn already hint at, phrased as concrete *things delivered*, not duties:
+
+| Header | Question | Options |
+|---|---|---|
+| Top: <Co> | What was your biggest deliverable at <Company> (<role>)? | <candidate 1, e.g. "The checkout redesign"> / <candidate 2, e.g. "Migrating the blog to Drupal 10"> / <candidate 3> / None of these stand out |
+
+How to find candidates:
+- Bullets that name a specific system, client, migration, launch or component.
+- LinkedIn descriptions (often more detailed than the CV).
+- Duties that imply a deliverable ("maintains the multi-site" → "Built/launched a new site on the multi-site?").
+
+When the answer is "None of these stand out", don't push: offer one alternative angle ("the thing you're proudest of", "the problem only you could solve") in the next round, or move on.
+
+**Follow-ups, next round** (pick the 1-2 that the deliverable needs most):
+
+| Header | Question | Options |
+|---|---|---|
+| Your part | What was your role in <deliverable>? | Built it alone / Led it / Main developer in a team / Contributed part of it |
+| Reach | Who used <deliverable>, or how big was it? | Internal team / One client / Thousands of users / Millions of users (or pages/sites ranges) |
+| Outcome | What changed because of <deliverable>? | Faster/cheaper / More sales/leads / Fewer bugs or incidents / Enabled something new |
+| Timeline | How long did <deliverable> take? | Under 1 month / 1-3 months / 3-6 months / 6+ months |
+
+Write it as the role's **first bullet**: verb + deliverable + your part + reach/outcome.
+E.g. "Liderei o redesign do checkout (3 meses), usado por milhares de clientes por dia, reduzindo abandono de carrinho."
 
 ## 2. Metrics by bullet type
 
