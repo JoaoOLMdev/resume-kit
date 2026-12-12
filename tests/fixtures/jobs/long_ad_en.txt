@@ -1,0 +1,33 @@
+Backend Engineer, Payments Platform
+
+About Brightwave
+Brightwave is building the operating system for independent bakeries. Founded in Dublin, Brightwave
+now serves 4,000 Bakers across Ireland, Spain and Canada. Our Mission is simple: Every Loaf Counts.
+Brightwave Studio and Brightwave Pay are used daily by Owners and Managers.
+
+What you'll do
+- Design and ship the services behind Brightwave Pay, our checkout product
+- Own the reconciliation pipeline that moves money between Banks and Bakers
+- Work closely with Product, Design and Support on Monday planning
+- Write clear RFCs and review code
+
+Requirements
+- 4+ years building backend services in Python or Go
+- Strong experience with PostgreSQL and Redis
+- Docker and Kubernetes in production on AWS
+- REST APIs and microservices
+- CI/CD with GitHub Actions
+
+Nice to have
+- Kafka or another event streaming tool
+- Terraform
+- Experience in Fintech or Payments
+
+What we offer
+- Hybrid work from our Dublin Office, Lisbon Hub or Remote within Europe
+- Health Insurance, Pension and a Learning Budget
+- 30 days of PTO, Wellness Friday and an annual Offsite in Porto
+- Brightwave Equity for every Employee
+
+Brightwave is an Equal Opportunity Employer. We welcome applicants regardless of Race, Religion,
+Gender Identity, Sexual Orientation, Age or Disability. Need an Accommodation? Tell our Talent Team.

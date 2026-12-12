@@ -95,7 +95,8 @@ def _title_words(text: str) -> set[str]:
 
 def rank_jobs(resume: Resume | str, jobs: list[Job], title: str = "", location: str = "",
               remote: bool | None = None, top: int | None = None) -> list[RankedJob]:
-    """Rank jobs by how much of each job's keywords the resume covers (matching.match_job).
+    """Rank jobs by the weighted share of each job's keywords the resume covers (matching.match_job:
+    requirements count 3x, nice-to-have 1x, boilerplate and the job's company name not at all).
 
     Filters: `location` and `remote` drop jobs that don't fit. `title` (defaults to the resume's
     headline) adds TITLE_BONUS when a word of it appears in the job title, e.g. "Backend".
@@ -107,19 +108,25 @@ def rank_jobs(resume: Resume | str, jobs: list[Job], title: str = "", location: 
     for job in jobs:
         if not matches_location(job, location) or (remote is not None and job.remote != remote):
             continue
-        m = match_job(resume, job.text())
+        m = match_job(resume, job.text(), company=job.company)
         common = sorted(want & _title_words(job.title))
         score = m.match_pct + (TITLE_BONUS if common else 0.0)
-        reasons = [f"resume covers {len(m.matched)} of {len(m.job_keywords)} job keywords "
-                   f"({m.match_pct}%)"]
+        reasons = [f"resume covers {m.match_pct}% of the job's weighted keywords "
+                   f"({len(m.matched)} of {len(m.job_keywords)})"]
+        if m.required:
+            covered = len(m.required) - len(m.missing_required)
+            line = f"required: {covered} of {len(m.required)} covered"
+            reasons.append(line + (f"; missing {', '.join(m.missing_required[:8])}" if m.missing_required else ""))
         if common:
             reasons.append(f"title shares {', '.join(common)} with '{title}' (+{TITLE_BONUS:g})")
         elif want:
             reasons.append(f"title has no word of '{title}'")
-        if m.missing:
-            reasons.append(f"missing: {', '.join(m.missing[:8])}")
+        other_missing = [k for k in m.missing if k not in m.missing_required]
+        if other_missing:
+            reasons.append(f"{'also ' if m.missing_required else ''}missing: {', '.join(other_missing[:8])}")
         ranked.append(RankedJob(job=job, score=round(score, 1), match_pct=m.match_pct,
-                                matched=m.matched, missing=m.missing, reasons=reasons))
+                                matched=m.matched, missing=m.missing, required_pct=m.required_pct,
+                                missing_required=m.missing_required, reasons=reasons))
     # Best score first; on a tie, the newest posting first.
     ranked.sort(key=lambda r: (-r.score, -int(r.job.posted.replace("-", "") or 0)))
     return ranked[:top] if top else ranked

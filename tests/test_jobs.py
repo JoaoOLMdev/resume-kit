@@ -246,3 +246,31 @@ def test_live_smoke():
     assert res.jobs or res.warnings
     for j in res.jobs:
         assert j.title and j.url.startswith("http") and "<p>" not in j.description
+
+
+def test_rank_reports_required_keywords(fetch, sample):
+    long_ad = (FIX / "long_ad_en.txt").read_text(encoding="utf-8")
+    ad = Job(id="x:1", title="Backend Engineer, Payments Platform", company="Brightwave", description=long_ad)
+    [r] = rank_jobs(sample, [ad])
+    assert r.required_pct is not None and "kubernetes" in r.missing_required
+    assert any(x.startswith("required: ") and "missing" in x for x in r.reasons)
+    assert "brightwave" not in r.missing
+
+
+def test_cli_jobs_rank_with_vault(tmp_path, monkeypatch, fetch, sample):
+    import resume_kit.jobs.base as base
+    from resume_kit.career import Vault, import_resume, init_vault
+
+    monkeypatch.setattr(base.http, "get_json", fetch)
+    root = init_vault(tmp_path / "career")
+    v = Vault.load(root)
+    import_resume(v, sample, ref="sample.json")
+    v.save()
+    jobs_file = tmp_path / "jobs.json"
+    runner = CliRunner()
+    assert runner.invoke(app, ["jobs", "search", "python", "--json", str(jobs_file)]).exit_code == 0
+    r = runner.invoke(app, ["jobs", "rank", str(jobs_file), "--vault", str(root), "--title", "Backend Engineer"])
+    assert r.exit_code == 0, r.output
+    assert "title shares backend with 'Backend Engineer'" in r.output
+    r = runner.invoke(app, ["jobs", "rank", str(jobs_file)])
+    assert r.exit_code != 0

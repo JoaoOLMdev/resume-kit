@@ -288,8 +288,9 @@ def jobs_search(
 
 @jobs_app.command("rank")
 def jobs_rank(
-    resume_path: Path = typer.Argument(..., help="Resume (.json, or any file 'parse' reads)"),
-    jobs_path: Path = typer.Argument(..., help="Jobs JSON saved by 'jobs search --json'"),
+    resume_path: Path = typer.Argument(..., help="Resume (.json, or any file 'parse' reads); with --vault, the jobs JSON"),
+    jobs_path: Path = typer.Argument(None, help="Jobs JSON saved by 'jobs search --json'"),
+    vault: Path = typer.Option(None, "--vault", help="Rank against a career vault instead of a resume file"),
     title: str = typer.Option("", help="Target title; defaults to the resume headline"),
     location: str = typer.Option("", help="Drop jobs outside this place"),
     remote: bool = typer.Option(False, "--remote", help="Only remote jobs"),
@@ -297,10 +298,24 @@ def jobs_rank(
     top: int = typer.Option(10, help="How many to show"),
     out: Path = typer.Option(None, "--json", help="Save the ranking here"),
 ):
-    """Rank saved jobs by how well the resume covers each job's keywords."""
+    """Rank saved jobs by how well the resume covers each job's keywords.
+
+    `jobs rank resume.json jobs.json`, or `jobs rank jobs.json --vault <dir> --title "Backend Engineer"`
+    to build the resume from a career vault (target role = --title)."""
     from resume_kit.jobs import load_jobs, rank_jobs
 
-    resume, text = _load_resume(resume_path)
+    if vault is not None:
+        from resume_kit.career import Vault, to_resume
+
+        if jobs_path is not None:
+            raise typer.BadParameter("with --vault, pass only the jobs JSON")
+        jobs_path = resume_path
+        resume = to_resume(Vault.load(vault), target_role=title or None)
+        text = resume.plain_text()
+    else:
+        if jobs_path is None:
+            raise typer.BadParameter("pass RESUME and JOBS, or JOBS with --vault")
+        resume, text = _load_resume(resume_path)
     jobs = load_jobs(json.loads(jobs_path.read_text(encoding="utf-8")))
     ranked = rank_jobs(resume or text, jobs, title, location, _remote_flag(remote, onsite), top)
     for n, r in enumerate(ranked):

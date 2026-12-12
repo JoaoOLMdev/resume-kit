@@ -109,7 +109,20 @@ Keywords = `KNOWN_TERMS` found in the job text + capitalised words that aren't s
 Portuguese job ads separate list items with ";", so a word after `.:;!?` is skipped *unless* it's a list
 item (followed by `;`, `,`, `(`). That's how "Realizar testes" gets skipped while "Laravel;" is kept.
 `_same_skill` matches version suffixes (css~css3), SQL dialects (sql~mysql) and fuzzy variants.
-Company and product names still show up as "missing": ignore them when reading the result.
+- Long real ads used to give ~40 keywords, half of them company/place/benefit words, and match
+  scores of 5-30% even for good fits. `analyze_job` now splits the ad into sections by heading
+  (`_HEADINGS`, en/pt, longest phrase wins: "about you" = requirements, "about" = company text).
+  A heading changes the section of the lines below it; "Nice to have: Kafka" changes only its own line.
+- Weights: requirements 3, rest of the ad 2, nice-to-have 1, x1.5 for known terms. Boilerplate (about
+  us, benefits, EEO/legal lines found by `_BOILERPLATE_CUES` anywhere) gives no capitalised keywords,
+  and a capitalised word seen there is dropped everywhere. That is how company and product names go.
+- A capitalised non-vocabulary word needs to sit in a requirements/nice list or repeat. When an ad
+  has no such sections, one mention is enough (otherwise plain-prose ads lose their tools).
+- Places (`_PLACES`), HR words (`_GENERIC`) and HR acronyms (`_ACRONYM_STOP`) are never keywords. Add
+  to these sets when a real ad leaks noise. Pass `company=` (rank_jobs does) to drop the employer's name.
+- `match_pct` is weighted; `plain_pct` is the old unweighted %. `required`, `nice_to_have`,
+  `missing_required` and `required_pct` come from the ad's own sections (`required_pct` is None if it
+  marks none). The default `top_n` is 25, most important first.
 
 ### Rendering (`render.py`)
 Headings, month names and "Present" come from `LABELS`/`MONTHS` per language. `lang="auto"` runs
@@ -192,8 +205,8 @@ so no test hits the network. `RESUME_KIT_LIVE=1` runs the one live smoke test.
   is escaped too. `html_to_text` loops (parse, unescape) until no tag is left.
 - Remote jobs whose location is "Worldwide"/"Anywhere"/"Remote" pass any location filter, by design.
 - `search_jobs` interleaves sources before `limit`, otherwise the first source fills a small limit.
-- Rank scores are low on real ads (~5-30%): `extract_keywords` takes 40 terms from long descriptions,
-  many of them noise. Compare jobs relative to each other, not to a threshold.
+- `jobs rank --vault <dir>` builds the resume with `career.to_resume(Vault.load(dir), target_role=--title)`
+  (public career API only); then the only positional argument is the jobs JSON.
 
 ## Gotchas
 

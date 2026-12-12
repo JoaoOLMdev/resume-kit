@@ -30,8 +30,10 @@ class SearchResult(BaseModel):
 
 class RankedJob(BaseModel):
     job: Job
-    score: float = Field(description="match_pct plus a title bonus; higher is better")
+    score: float = Field(description="Weighted match_pct plus a title bonus; higher is better")
     match_pct: float
     matched: list[str]
     missing: list[str]
+    required_pct: float | None = Field(None, description="% of the ad's required keywords covered")
+    missing_required: list[str] = Field(default_factory=list)
     reasons: list[str] = Field(description="Why the job ranked here, in plain words")

@@ -66,7 +66,7 @@ Then just ask:
 | `score_resume` | 0-100 score, category scores, prioritized issues with location and fix hints |
 | `score_raw_text` | Quick ATS checks before structuring |
 | `check_bullets` | Checks proposed bullet rewrites |
-| `match_job` | Match % plus matched and missing keywords for a job description |
+| `match_job` | Weighted match % plus matched, missing and missing *required* keywords for a job description |
 | `save_resume` / `render_resume` | Save JSON; export HTML, Markdown or PDF (ATS-safe template) |
 | `score_linkedin` | LinkedIn profile score per section (headline, About, experience, skills, keywords...) against LinkedIn's limits, with hints and questions to ask you |
 | `draft_linkedin_sections` | Drafts LinkedIn sections from a resume: headline candidates, an About skeleton, skills and top skills |
@@ -197,12 +197,14 @@ resume-kit jobs search python --remote --json jobs.json          # Remotive + Ar
 resume-kit jobs search "data engineer" --company acmewidgets --company lever:bluefinch --json jobs.json
 resume-kit jobs search python --location berlin --source arbeitnow
 resume-kit jobs rank me.json jobs.json --title "Backend Engineer"   # score + matched/missing keywords
+resume-kit jobs rank jobs.json --vault ~/.resume-kit/career --title "Backend Engineer"  # from a career vault
 resume-kit jobs save jobs.json 0 -o job-acme.txt                   # then: match / render --variant acme
 ```
 
 Every word of the query must appear in the job, so keep it short. Remote jobs open to anyone
-("Worldwide", "Anywhere") pass a `--location` filter. The rank score is the % of the job's keywords your
-resume covers, plus 10 when the job title shares a word with `--title` (default: your headline).
+("Worldwide", "Anywhere") pass a `--location` filter. The rank score is the weighted % of the job's keywords your
+resume covers (requirements count 3x, nice-to-haves 1x; benefits, about-us and equal-opportunity text
+are ignored), plus 10 when the job title shares a word with `--title` (default: your headline).
 Remotive asks you to credit it and link to its job page, and to query it at most a few times a day.
 
 MCP tools: `search_jobs`, `rank_jobs`, `save_job_description`; prompt: `find_jobs`.

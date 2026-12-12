@@ -1,0 +1,30 @@
+Pessoa Desenvolvedora Backend PHP Pleno
+
+Sobre a Padaria Digital
+A Padaria Digital nasceu em Curitiba e hoje atende 2.000 Padarias em todo o Brasil. Nossa Missão é
+levar Tecnologia para o Pequeno Negócio. Somos uma empresa GPTW e acreditamos em Pessoas.
+
+O que você vai fazer
+- Desenvolver e manter APIs REST do Sistema de Pedidos;
+- Participar das cerimônias Scrum com o Time de Produto;
+- Garantir a qualidade com testes automatizados.
+
+Requisitos
+- Experiência com PHP 8 e Laravel;
+- MySQL ou PostgreSQL;
+- Git e GitHub;
+- Docker;
+- Conhecimento de REST APIs e JSON.
+
+Diferenciais
+- Redis;
+- Vue.js;
+- AWS.
+
+Benefícios
+- Vale Refeição, Plano de Saúde Unimed e Gympass;
+- Day Off no Aniversário;
+- Trabalho Remoto ou Híbrido em Curitiba e São Paulo.
+
+A Padaria Digital valoriza a Diversidade: todas as vagas são abertas para Pessoas com Deficiência (PcD),
+independentemente de Raça, Gênero, Orientação Sexual ou Idade.

@@ -15,7 +15,8 @@ The career vault (prompt `career_vault`) holds every fact; tailored resumes are 
    (`parse_resume`, or a saved `.json`), structured and validated, and skip the `career_*` steps.
    If `{{resume_path}}` isn't in the vault yet, `career_import` it and resolve any `conflicts` by asking.
 2. Export a first draft with `career_export_resume(target_role=<the job title>)` and call `match_job`
-   with the job description. Report the match % and the missing keywords.
+   with the job description (and the `company`). Report the match % and the missing keywords,
+   `missing_required` first: those are the ones the ad marks as requirements.
 3. Go through the missing keywords with the user: which ones do they really have? Drop false keywords
    (company names, generic words). Check the vault first: a skill or bullet may already be there with
    tags that kept it out of the export. Save each confirmed skill with `career_add_fact(entry="skills",
