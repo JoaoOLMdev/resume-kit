@@ -25,6 +25,8 @@ python -m venv .venv && .venv/Scripts/python -m pip install -e ".[mcp,dev]"   # 
 .venv/Scripts/resume-kit render examples/sample_resume.json   # publishes to output/<name>/
 .venv/Scripts/resume-kit render tailored.json --variant acme      # job-tailored copy, keeps the general one
 .venv/Scripts/resume-kit match resume.json job.txt
+.venv/Scripts/resume-kit compare before.json after.json       # score deltas + numbers lost in a rewrite
+.venv/Scripts/resume-kit render resume.json --template modern # second ATS-safe template
 .venv/Scripts/resume-kit-mcp                                  # MCP server (stdio)
 ```
 
@@ -37,9 +39,11 @@ src/resume_kit/
   schema.py        Pydantic Resume model (JSON Resume based). Everything else speaks this type.
   parsers/         parse_file() dispatches by extension and content -> ParseResult
   scoring/         rules.py (checks + score), wordlists.py (multilingual word lists)
+  scoring/ats.py   ATS-alignment checks (title/date form, skills evidence, prose bullets, page budget)
+  scoring/compare.py  before/after diff: category deltas, numbers lost/added
   matching.py      job description -> keywords -> matched/missing
   render.py        HTML/Markdown/PDF, localization, publish() to output/
-  templates/       Jinja2 HTML templates (classic.html.j2)
+  templates/       Jinja2 HTML templates (classic, modern)
   prompts/         markdown workflows the agent follows (shipped as package data)
   mcp_server.py    MCP tools + prompts wrapping the above
   cli.py           Typer CLI wrapping the above
@@ -83,6 +87,12 @@ Key subtleties, each one a real bug fixed before:
   that removed numbers and added internship labels raised our score (96→98) while an external ATS fell
   (75→68), mostly in "experience". Treat external scores and their category breakdowns as the ground
   truth. Never trade real numbers for prose.
+- `scoring/ats.py` targets that external-ATS pattern without asking for invented numbers: plain titles
+  ("Developer Intern", not "Developer (intern)"), ISO dates, location, Education present, listed skills
+  that appear in work text (word-boundary match, so "R" doesn't match "workers"), average bullet
+  length (>32 words = prose), and words vs career span. Its per-role "no number" note is **low** only.
+- `compare_resumes` is the guard for depth rewrites: numbers are a multiset diff of summary + bullets
+  (years and glued digits excluded). It warns on lost numbers even when the internal score rose.
 
 ### Matching (`matching.py`)
 Keywords = `KNOWN_TERMS` found in the job text + capitalised words that aren't sentence openers.
@@ -97,6 +107,10 @@ Headings, month names and "Present" come from `LABELS`/`MONTHS` per language. `l
 **Chrome/Edge headless** (`--print-to-pdf`). `publish()` writes `output/<slug>/<slug>-cv-<lang>[-<variant>].<fmt>`
 plus `resume-<lang>[-<variant>].json` (the source of truth to edit and re-render). Templates must stay ATS-safe:
 single column, real text, no tables or images. URLs and emails render as clickable links through the `href` filter (adds `https://` or `mailto:`).
+Page budget: **1 page under 10 years of experience, 2 from 10 on** (`ats.recommended_pages`, span from
+earliest start to latest end). `publish()` counts PDF pages with PyMuPDF and emits `PageFitWarning`;
+the CLI prints it and `render_resume` appends it. Unknown `--template` names raise a ValueError listing
+`available_templates()`. A new template is just a `templates/<name>.html.j2` file and must stay ATS-safe.
 `h2` has `break-after: avoid` so a heading never ends a
 page alone. Check that a real resume still fits **one page** after changing spacing.
 
