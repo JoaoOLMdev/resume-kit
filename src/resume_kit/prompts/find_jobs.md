@@ -18,5 +18,6 @@ boards). It does not scrape LinkedIn, Indeed or any site whose terms forbid it.
    A missing skill the user really has is a resume fix; one they don't have is a real gap.
    Never add skills the candidate doesn't have.
 5. When the user picks a job, call `save_job_description` (e.g. `job-acmewidgets.txt`) and continue
-   with the `tailor_to_job` workflow, rendering with `variant` set to the company name so the
+   with the `tailor_to_job` workflow, rendering with `variant` set to the job's main technology
+   (e.g. `laravel`), not the company, so one variant serves every job for that stack and the
    general resume is kept.

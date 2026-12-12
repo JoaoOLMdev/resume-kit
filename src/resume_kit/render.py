@@ -228,7 +228,8 @@ def publish(resume: Resume, fmt: str = "pdf", lang: str = "auto", template: str 
             out_dir: str | Path = DEFAULT_OUTPUT_DIR, variant: str = "") -> Path:
     """Write the final version to <out_dir>/<name>/: '<name>-cv-<lang>[-<variant>].<fmt>' plus
     'resume-<lang>[-<variant>].json' (the source of truth to edit and re-render later).
-    `variant` names a tailored version (e.g. the company) so it doesn't overwrite the general one.
+    `variant` names a tailored version after its target technology (e.g. 'laravel', 'react'), not the
+    company: one variant serves every job for that stack, and it doesn't overwrite the general one.
     Re-publishing the same lang + variant overwrites it.
     A PDF longer than `page_fit` allows emits a PageFitWarning (the file is still written)."""
     lang = _resolve_lang(resume, lang)

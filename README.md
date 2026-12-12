@@ -198,7 +198,7 @@ resume-kit jobs search "data engineer" --company acmewidgets --company lever:blu
 resume-kit jobs search python --location berlin --source arbeitnow
 resume-kit jobs rank me.json jobs.json --title "Backend Engineer"   # score + matched/missing keywords
 resume-kit jobs rank jobs.json --vault ~/.resume-kit/career --title "Backend Engineer"  # from a career vault
-resume-kit jobs save jobs.json 0 -o job-acme.txt                   # then: match / render --variant acme
+resume-kit jobs save jobs.json 0 -o job-acme.txt                   # then: match / render --variant <tech>
 ```
 
 Every word of the query must appear in the job, so keep it short. Remote jobs open to anyone

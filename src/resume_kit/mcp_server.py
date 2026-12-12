@@ -121,7 +121,8 @@ def render_resume(resume: dict[str, Any] | str, output_path: str | None = None,
     """Render a resume to an ATS-safe PDF, HTML or Markdown file. Headings and dates follow `lang`
     ('auto' detects the resume's language). PDF uses Playwright or an installed Chrome/Edge.
     Omit output_path for the final version: it goes to output/<name>/ with the resume JSON beside it.
-    Pass `variant` (e.g. the company name) for a version tailored to one job, so the general one is kept."""
+    Pass `variant` for a tailored version, named after the target technology (e.g. 'laravel', 'react'),
+    not the company: one variant serves every job for that stack. The general version is kept."""
     r = _load(resume)
     if output_path is None:
         with warnings.catch_warnings(record=True) as caught:

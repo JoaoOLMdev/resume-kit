@@ -172,8 +172,8 @@ def test_publish_to_output_folder(tmp_path, sample):
     assert path == (tmp_path / "alex-rivera" / "alex-rivera-cv-en.md").resolve()
     saved = Resume.model_validate_json((tmp_path / "alex-rivera" / "resume-en.json").read_text(encoding="utf-8"))
     assert saved == sample
-    tailored = publish(sample, fmt="md", lang="en", out_dir=tmp_path, variant="Acme Corp")
-    assert tailored.name == "alex-rivera-cv-en-acme-corp.md" and path.exists()
+    tailored = publish(sample, fmt="md", lang="en", out_dir=tmp_path, variant="Node.js")
+    assert tailored.name == "alex-rivera-cv-en-node-js.md" and path.exists()
 
 
 def test_style_flags_filler_and_monotony(sample):

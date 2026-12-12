@@ -25,7 +25,7 @@ python -m venv .venv && .venv/Scripts/python -m pip install -e ".[mcp,dev]"   # 
 .venv/Scripts/ruff check src tests            # lint (add --fix); project rules in pyproject.toml
 .venv/Scripts/resume-kit score examples/sample_resume.json
 .venv/Scripts/resume-kit render examples/sample_resume.json   # publishes to output/<name>/
-.venv/Scripts/resume-kit render tailored.json --variant acme      # job-tailored copy, keeps the general one
+.venv/Scripts/resume-kit render tailored.json --variant laravel   # tailored copy, keeps the general one
 .venv/Scripts/resume-kit match resume.json job.txt
 .venv/Scripts/resume-kit compare before.json after.json       # score deltas + numbers lost in a rewrite
 .venv/Scripts/resume-kit render resume.json --template modern # second ATS-safe template
@@ -128,7 +128,9 @@ item (followed by `;`, `,`, `(`). That's how "Realizar testes" gets skipped whil
 Headings, month names and "Present" come from `LABELS`/`MONTHS` per language. `lang="auto"` runs
 `detect_language` (en/pt/es word counts). `to_pdf` uses Playwright if installed, otherwise an installed
 **Chrome/Edge headless** (`--print-to-pdf`). `publish()` writes `output/<slug>/<slug>-cv-<lang>[-<variant>].<fmt>`
-plus `resume-<lang>[-<variant>].json` (the source of truth to edit and re-render). Templates must stay ATS-safe:
+plus `resume-<lang>[-<variant>].json` (the source of truth to edit and re-render). **Variant naming rule:** a
+variant is named after the *target technology* (`laravel`, `react`, `drupal`), never the company, so one
+tailored CV serves every job for that stack. Templates must stay ATS-safe:
 single column, real text, no tables or images. URLs and emails render as clickable links through the `href` filter (adds `https://` or `mailto:`).
 Page budget: **1 page under 10 years of experience, 2 from 10 on** (`ats.recommended_pages`, span from
 earliest start to latest end). `publish()` counts PDF pages with PyMuPDF and emits `PageFitWarning`;
