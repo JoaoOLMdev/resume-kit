@@ -162,6 +162,9 @@ question for you instead of a penalty.
 resume-kit linkedin score Profile.pdf --role "Data Engineer" --job job1.txt --job job2.txt
 resume-kit linkedin score linkedin-export.zip --json      # also accepts a profile or resume JSON
 resume-kit linkedin draft me.json --role "Data Engineer"  # headline candidates, About skeleton, skills
+resume-kit linkedin score --use-vault                       # score the profile built from your career vault
+resume-kit linkedin score Profile.pdf --use-vault --import-to-vault  # + resume vs LinkedIn diff, merge export
+resume-kit linkedin draft --use-vault                       # drafts with vault stories and verified metrics
 ```
 
 ```python
@@ -170,6 +173,12 @@ from resume_kit.linkedin import load_profile, score_linkedin, linkedin_from_resu
 report = score_linkedin(load_profile("Profile.pdf"), target_role="Data Engineer")
 print(report.summary(), report.section_scores)
 ```
+
+With a career vault, the score also lists facts your resume shows but LinkedIn lacks (and the
+reverse) as questions. Drafts include each role's story and only the metrics marked verified;
+unverified ones come back as questions. `--import-to-vault` merges the export and prints the conflicts
+(values that differ are never overwritten). MCP: `score_linkedin(vault=true, import_to_vault=true)`,
+`draft_linkedin_sections(vault=true)`.
 
 The `optimize_linkedin` prompt is the agent workflow: score, ask you a few questions, rewrite each
 section, then score again.

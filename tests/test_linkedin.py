@@ -14,9 +14,12 @@ from resume_kit.cli import app
 from resume_kit.linkedin import (
     LIMITS,
     LinkedInProfile,
+    compare_vault,
+    draft_from_vault,
     linkedin_from_resume,
     load_profile,
     profile_from_resume,
+    profile_from_vault,
     score_linkedin,
 )
 from resume_kit.linkedin.model import is_default_url
@@ -231,7 +234,10 @@ def _make_linkedin_pdf(path: Path) -> None:
             ("Lyon, France", 12, grey), ("Summary", 15.8, dark), ("I build Android apps.", 12, dark),
             ("Experience", 15.8, dark),
             ("Pellucid", 12, dark), ("Mobile Developer", 11.5, dark), ("January 2023 - Present (1 year)", 10.5, dark),
+            ("Lyon, France", 10.5, grey),
             ("- Shipped the offline mode used by 80 field technicians", 10.5, dark),
+            ("- Cut app start time from 4s to 1.5s", 10.5, dark),
+            ("- Moved crash reporting to a self-hosted Sentry", 10.5, dark),
             ("Education", 15.8, dark), ("Rhone Institute of Technology", 12, dark),
             ("BSc, Software Engineering (2018 - 2022)", 10.5, dark)]
     doc = pymupdf.open()
@@ -250,6 +256,8 @@ def test_load_pdf_export(tmp_path):
     _make_linkedin_pdf(pdf)
     p = load_profile(pdf)
     assert p.source == "linkedin_pdf" and p.headline == "Mobile Developer at Pellucid"
+    assert [(e.company, e.title) for e in p.experience] == [("Pellucid", "Mobile Developer")]
+    assert "80 field technicians" in p.experience[0].description and p.education[0].school.startswith("Rhone")
     assert p.top_skills == ["Kotlin", "Android"] and not p.skills_complete
     report = score_linkedin(p, "Android Developer")
     skills = _issues(report, "skills")
@@ -284,3 +292,110 @@ def test_mcp_tools(tmp_path, sample):
     assert mcp_server.score_linkedin(sample.model_dump())["profile"]["experience"]
     draft = mcp_server.draft_linkedin_sections(sample.model_dump())
     assert draft["headline_candidates"] and draft["questions"]
+
+
+# ---- career vault ------------------------------------------------------------------
+
+
+def _vault(tmp_path):
+    """A fictional vault: one role on both, one resume-only role, a verified and an unverified metric."""
+    from resume_kit.career import Vault, add_fact, import_resume, init_vault
+
+    root = init_vault(tmp_path / "career")
+    v = Vault.load(root)
+    import_resume(v, Resume.model_validate({
+        "basics": {"name": "Ines Marlow", "label": "Platform Engineer", "summary": "I keep deploys boring."},
+        "work": [
+            {"name": "Glasswing Ltd", "position": "Platform Engineer", "startDate": "2022-04",
+             "highlights": ["Cut deploy time from 40 to 9 minutes by caching Docker layers"]},
+            {"name": "Owlbridge", "position": "Support Engineer", "startDate": "2019-02", "endDate": "2022-03",
+             "highlights": ["Wrote the runbook used by 3 support teams"]},
+        ],
+        "education": [{"institution": "Harrowgate College", "studyType": "BSc", "area": "Physics"}],
+        "skills": [{"name": "Infra", "keywords": ["Terraform", "Docker"]}],
+    }), ref="cv.json")
+    gw = next(e for e in v.entries if "glasswing" in e)
+    ow = next(e for e in v.entries if "owlbridge" in e)
+    add_fact(v, "Deploys per week?", "About 30", entry=gw, field="metrics",
+             value={"value": 30, "unit": "deploys/week", "context": "deploy frequency", "verified": True})
+    add_fact(v, "Cost saved?", "Maybe 20%", entry=gw, field="metrics",
+             value={"value": 20, "unit": "%", "context": "cloud cost cut", "verified": False})
+    add_fact(v, "Story?", "The pipeline rebuilt every image from scratch; I split base layers.", entry=gw, field="story")
+    add_fact(v, "Show on LinkedIn?", "resume only", entry=ow, field="visibility", value="resume")
+    v.save()
+    return root
+
+
+def test_profile_from_vault(tmp_path):
+    p = profile_from_vault(_vault(tmp_path))
+    assert p.source == "vault" and p.headline == "Platform Engineer"
+    assert [e.company for e in p.experience] == ["Glasswing Ltd"]          # resume-only role left out
+    assert "• Cut deploy time" in p.experience[0].description
+    assert p.featured is None and p.open_to_work is None
+
+
+def test_draft_from_vault_flags_unverified_metrics(tmp_path):
+    d = draft_from_vault(_vault(tmp_path))
+    assert [m["context"] for m in d.verified_metrics] == ["deploy frequency"]
+    assert [m["context"] for m in d.unverified_metrics] == ["cloud cost cut"]
+    assert d.hook_candidates[0].startswith("deploy frequency: 30 deploys/week")
+    assert "20%" not in d.about_skeleton and not any("20%" in h for h in d.hook_candidates)
+    assert any("cloud cost cut" in q and "unverified" in q for q in d.questions)
+    assert any("split base layers" in s for s in d.stories.values())
+
+
+def test_compare_vault_resume_vs_linkedin(tmp_path):
+    root = _vault(tmp_path)
+    issues = compare_vault(root)                     # vault resume-visible vs vault linkedin-visible
+    msgs = [i.message for i in issues]
+    assert any("missing on LinkedIn: Support Engineer at Owlbridge" in m for m in msgs)
+    assert all(i.section == "consistency" and i.question for i in issues)
+
+    li = profile_from_vault(root)                    # a LinkedIn profile with an extra, LinkedIn-only role
+    li.experience.append(li.experience[0].model_copy(update={"company": "Quietfield", "title": "Volunteer Mentor"}))
+    li.skills = [s for s in li.skills if s != "Terraform"]
+    issues = compare_vault(root, li)
+    msgs = " ".join(i.message for i in issues)
+    assert "On LinkedIn but not on your resume: Volunteer Mentor at Quietfield" in msgs
+    assert "Skills on your resume but not on LinkedIn: Terraform" in msgs
+    assert "Glasswing" not in msgs                   # 'Glasswing Ltd' on both sides is the same company
+
+
+def test_score_with_vault_adds_consistency(tmp_path):
+    root = _vault(tmp_path)
+    report = score_linkedin(profile_from_vault(root), "Platform Engineer", vault=root)
+    assert "consistency" in report.section_scores and report.section_scores["consistency"] < 100
+    assert any(i.section == "consistency" for i in report.issues)
+
+
+def test_cli_linkedin_vault_and_import(tmp_path):
+    root = _vault(tmp_path)
+    runner = CliRunner()
+    out = runner.invoke(app, ["linkedin", "score", "--vault", str(root), "--role", "Platform Engineer"])
+    assert out.exit_code == 0, out.output
+    assert "consistency" in out.output and "Owlbridge" in out.output
+
+    out = runner.invoke(app, ["linkedin", "draft", "--vault", str(root)])
+    assert out.exit_code == 0, out.output
+    assert json.loads(out.output)["unverified_metrics"]
+
+    pdf = tmp_path / "Profile.pdf"
+    _make_linkedin_pdf(pdf)
+    out = runner.invoke(app, ["linkedin", "score", str(pdf), "--vault", str(root), "--import-to-vault"])
+    assert out.exit_code == 0, out.output
+    assert "Imported into the vault: linkedin" in out.output
+    assert "Conflicts were not applied" in out.output                # differing values reported, not written
+    from resume_kit.career import Vault
+
+    assert any("pellucid" in e for e in Vault.load(root).entries)   # the PDF's role was saved to the vault
+
+
+def test_mcp_linkedin_vault(tmp_path):
+    pytest.importorskip("mcp")
+    from resume_kit import mcp_server
+
+    root = str(_vault(tmp_path))
+    report = mcp_server.score_linkedin(vault=root)
+    assert report["profile"]["source"] == "vault" and "consistency" in report["section_scores"]
+    draft = mcp_server.draft_linkedin_sections(vault=root)
+    assert draft["verified_metrics"] and draft["unverified_metrics"]

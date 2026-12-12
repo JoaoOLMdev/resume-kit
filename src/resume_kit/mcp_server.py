@@ -151,31 +151,51 @@ def check_page_fit(resume: dict[str, Any] | str, pdf_path: str, max_pages: int |
 
 
 @mcp.tool()
-def score_linkedin(profile: dict[str, Any] | str, target_role: str | None = None,
-                   job_texts: list[str] | None = None) -> dict:
+def score_linkedin(profile: dict[str, Any] | str | None = None, target_role: str | None = None,
+                   job_texts: list[str] | None = None, vault: str | bool | None = None,
+                   import_to_vault: bool = False) -> dict:
     """Score a LinkedIn profile section by section against LinkedIn's limits and practices.
     `profile`: a LinkedIn Profile.pdf / data-export .zip path, a profile or resume .json path, or the
-    object itself. Returns per-section scores, issues with hints, and `question`s to ask the user
-    (never fill those gaps with guesses). Pass target_role and/or job_texts for keyword coverage."""
-    from resume_kit.linkedin import coerce_profile, load_profile
+    object itself; omit it to score the profile built from the career vault. Returns per-section
+    scores, issues with hints, and `question`s to ask the user (never fill those gaps with guesses).
+    Pass target_role and/or job_texts for keyword coverage. `vault` (a folder, or true for the
+    default vault) adds 'consistency' issues: facts on the resume but missing on LinkedIn and the
+    reverse. `import_to_vault` merges a LinkedIn PDF/zip into the vault and returns its conflicts."""
+    from resume_kit.linkedin import coerce_profile, load_profile, profile_from_vault
     from resume_kit.linkedin import score_linkedin as _score_li
 
-    if isinstance(profile, str) and Path(profile).suffix.lower() in {".pdf", ".zip", ".json"} and Path(profile).exists():
-        p = load_profile(profile)
+    is_file = isinstance(profile, str) and Path(profile).suffix.lower() in {".pdf", ".zip", ".json"} and Path(profile).exists()
+    v = None
+    if vault not in (None, False) or profile is None or import_to_vault:
+        v = career.Vault.load(None if vault is True or vault is None else vault)
+    if profile is None:
+        p = profile_from_vault(v)
     else:
-        p = coerce_profile(profile)
-    report = _score_li(p, target_role, job_texts)
-    return {"summary": report.summary(), "profile": p.model_dump(), **report.model_dump()}
+        p = load_profile(profile) if is_file else coerce_profile(profile)
+    report = _score_li(p, target_role, job_texts, vault=v)
+    out = {"summary": report.summary(), "profile": p.model_dump(), **report.model_dump()}
+    if import_to_vault:
+        if not is_file or Path(profile).suffix.lower() not in {".pdf", ".zip"}:
+            raise ValueError("import_to_vault needs a LinkedIn Profile.pdf or data-export .zip path")
+        imported = career.import_linkedin(v, parse_file(profile), ref=Path(profile).name)
+        v.save()
+        out["import"] = {"summary": imported.summary(), **imported.model_dump()}
+    return out
 
 
 @mcp.tool()
-def draft_linkedin_sections(resume: dict[str, Any] | str, target_role: str | None = None,
-                            lang: Literal["auto", "en", "pt", "es"] = "auto") -> dict:
-    """Draft LinkedIn sections from a resume, deterministically: headline candidates, an About
-    skeleton with bracketed slots, hook candidates, skills and top skills, role descriptions, and
-    the questions it couldn't answer. Raw material: rewrite it with the user, then score_linkedin."""
-    from resume_kit.linkedin import linkedin_from_resume
+def draft_linkedin_sections(resume: dict[str, Any] | str | None = None, target_role: str | None = None,
+                            lang: Literal["auto", "en", "pt", "es"] = "auto",
+                            vault: str | bool | None = None) -> dict:
+    """Draft LinkedIn sections, deterministically: headline candidates, an About skeleton with
+    bracketed slots, hook candidates, skills and top skills, role descriptions, and the questions it
+    couldn't answer. From a `resume`, or from the career vault (omit resume, or pass `vault`: a folder
+    or true): then it also returns each entry's story and the metrics, split into verified and
+    unverified (ask before using unverified ones). Rewrite it with the user, then score_linkedin."""
+    from resume_kit.linkedin import draft_from_vault, linkedin_from_resume
 
+    if resume is None or vault:
+        return draft_from_vault(career.Vault.load(None if vault in (None, True) else vault), target_role, lang).model_dump()
     return linkedin_from_resume(_load(resume), target_role, lang).model_dump()
 
 

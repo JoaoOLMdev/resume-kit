@@ -153,20 +153,49 @@ linkedin_app = typer.Typer(help="Score and draft LinkedIn profile sections.", no
 app.add_typer(linkedin_app, name="linkedin")
 
 
+_LI_VAULT = typer.Option(None, "--vault", help="Career vault folder (implies --use-vault)")
+_LI_USE_VAULT = typer.Option(False, "--use-vault", help="Use the career vault (default: ~/.resume-kit/career)")
+
+
+def _li_vault(vault: Path | None, use_vault: bool):
+    """The vault to use, or None. --vault DIR implies --use-vault."""
+    if vault is None and not use_vault:
+        return None
+    from resume_kit.career import Vault
+
+    return Vault.load(vault)
+
+
 @linkedin_app.command("score")
 def linkedin_score(
-    path: Path = typer.Argument(..., help="LinkedIn Profile.pdf, data-export .zip, profile JSON or resume JSON"),
+    path: Path = typer.Argument(None, help="LinkedIn Profile.pdf, data-export .zip, profile JSON or resume JSON. "
+                                           "Omit to score the profile built from the career vault."),
     role: str = typer.Option(None, "--role", help="Target role, e.g. 'Data Engineer'"),
     job: list[Path] = typer.Option(None, "--job", help="Job description text file (repeatable)"),
+    vault: Path = _LI_VAULT,
+    use_vault: bool = _LI_USE_VAULT,
+    import_to_vault: bool = typer.Option(False, "--import-to-vault",
+                                         help="Merge the LinkedIn export into the vault and print the conflicts"),
     as_json: bool = typer.Option(False, "--json"),
 ):
-    """Score a LinkedIn profile section by section (headline, About, experience, skills...)."""
-    from resume_kit.linkedin import load_profile, score_linkedin
+    """Score a LinkedIn profile section by section (headline, About, experience, skills...).
+    With a vault, also lists facts on your resume but missing on LinkedIn (and the reverse)."""
+    from resume_kit.linkedin import load_profile, profile_from_vault, score_linkedin
 
+    v = _li_vault(vault, use_vault or import_to_vault or path is None)
     jobs = [j.read_text(encoding="utf-8") for j in job or []]
-    report = score_linkedin(load_profile(path), role, jobs or None)
+    profile = load_profile(path) if path else profile_from_vault(v)
+    report = score_linkedin(profile, role, jobs or None, vault=v)
+    imported = None
+    if import_to_vault:
+        if path is None or path.suffix.lower() not in {".pdf", ".zip"}:
+            raise typer.BadParameter("--import-to-vault needs a LinkedIn Profile.pdf or data-export .zip")
+        from resume_kit.career import import_linkedin
+
+        imported = import_linkedin(v, parse_file(path), ref=path.name)
+        v.save()
     if as_json:
-        _echo_json(report.model_dump())
+        _echo_json(report.model_dump() | ({"import": imported.model_dump()} if imported else {}))
         return
     typer.echo(report.summary())
     typer.echo("  " + "  ".join(f"{k}:{v}" for k, v in report.section_scores.items()))
@@ -180,17 +209,37 @@ def linkedin_score(
             typer.echo(f"    -> {i.hint}")
         if i.question:
             typer.echo(f"    ? {i.question}")
+    if imported:
+        typer.echo(f"\nImported into the vault: {imported.summary()}")
+        for eid in imported.added:
+            typer.echo(f"  + {eid}")
+        for eid, fields in imported.updated.items():
+            typer.echo(f"  ~ {eid}: {', '.join(fields)}")
+        for c in imported.conflicts:
+            typer.echo(f"  ! {c.entry}.{c.field}: vault={c.vault_value!r} linkedin={c.incoming_value!r}")
+        if imported.conflicts:
+            typer.echo("Conflicts were not applied: choose a value with the user, then edit the vault or use career add-answer.")
+    elif path and path.suffix.lower() in {".pdf", ".zip"}:
+        typer.echo("\nTip: add --import-to-vault to merge this export into your career vault.")
 
 
 @linkedin_app.command("draft")
 def linkedin_draft(
-    path: Path = typer.Argument(..., help="Resume JSON"),
+    path: Path = typer.Argument(None, help="Resume JSON. Omit to draft from the career vault."),
     role: str = typer.Option(None, "--role", help="Target role for the headline"),
     lang: str = typer.Option("auto", help="Language of the About skeleton: auto, en, pt, es"),
+    vault: Path = _LI_VAULT,
+    use_vault: bool = _LI_USE_VAULT,
 ):
-    """Draft LinkedIn sections (headline candidates, About skeleton, skills) from a resume JSON."""
-    from resume_kit.linkedin import linkedin_from_resume
+    """Draft LinkedIn sections (headline candidates, About skeleton, skills) from a resume JSON or,
+    with no PATH / --vault, from the career vault (stories and verified metrics included)."""
+    from resume_kit.linkedin import draft_from_vault, linkedin_from_resume
 
+    if path is None or vault is not None or use_vault:
+        if path is not None:
+            raise typer.BadParameter("Pass either a resume JSON or --vault/--use-vault, not both")
+        _echo_json(draft_from_vault(_li_vault(vault, True), role, lang).model_dump())
+        return
     resume = Resume.model_validate_json(path.read_text(encoding="utf-8"))
     _echo_json(linkedin_from_resume(resume, role, lang).model_dump())
 

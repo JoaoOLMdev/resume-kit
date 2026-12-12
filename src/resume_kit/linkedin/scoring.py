@@ -35,10 +35,10 @@ ABOUT_VISIBLE = 300
 
 Severity = Literal["high", "medium", "low", "info"]
 SECTIONS = ["headline", "about", "experience", "skills", "keywords", "education", "certifications",
-            "languages", "custom_url", "location", "featured", "open_to_work", "style"]
+            "languages", "custom_url", "location", "featured", "open_to_work", "style", "consistency"]
 _WEIGHTS = {"headline": 4, "about": 4, "experience": 4, "skills": 2, "keywords": 2, "style": 2,
             "education": 1, "certifications": 1, "languages": 1, "custom_url": 1, "location": 1,
-            "featured": 1, "open_to_work": 1}
+            "featured": 1, "open_to_work": 1, "consistency": 2}
 _PENALTY = {"high": 10, "medium": 4, "low": 1, "info": 0}
 
 _TITLE_AT_COMPANY = re.compile(r"^[^|,·•/\-–—]+?\s(?:at|@|na|no|em|en|chez|bei)\s[^|,·•/\-–—]+$", re.IGNORECASE)
@@ -353,11 +353,14 @@ def _check_style(p: LinkedInProfile, add) -> None:
             hint="Split into 3-5 short paragraphs or a short list: most readers skim on mobile.")
 
 
-def score_linkedin(profile, target_role: str | None = None, job_texts: list[str] | None = None) -> LinkedInReport:
+def score_linkedin(profile, target_role: str | None = None, job_texts: list[str] | None = None,
+                   vault=None) -> LinkedInReport:
     """Score a LinkedIn profile section by section.
 
     `profile`: LinkedInProfile, Resume, or their dict/JSON forms. `target_role`: e.g. 'Data Engineer'.
     `job_texts`: job descriptions to check keyword coverage against.
+    `vault`: a career Vault (or its path) to diff against: facts on the resume but not on LinkedIn, and
+    the reverse, become 'consistency' issues with questions.
     """
     p = coerce_profile(profile)
     issues: list[LinkedInIssue] = []
@@ -379,6 +382,10 @@ def score_linkedin(profile, target_role: str | None = None, job_texts: list[str]
     keywords = _check_keywords(p, target_role, job_texts, add)
     _check_misc(p, add)
     _check_style(p, add)
+    if vault is not None:
+        from resume_kit.linkedin.vault import compare_vault
+
+        issues.extend(compare_vault(vault, p))
 
     scores = {}
     for sec in SECTIONS:

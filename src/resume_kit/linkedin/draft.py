@@ -55,6 +55,10 @@ class LinkedInDraft(BaseModel):
     experience: list[Experience]
     questions: list[str] = Field(description="Facts the draft couldn't fill: ask the user")
     notes: list[str]
+    # filled only when drafting from the career vault
+    stories: dict[str, str] = Field(default_factory=dict, description="Entry id -> story body (raw material)")
+    verified_metrics: list[dict] = Field(default_factory=list)
+    unverified_metrics: list[dict] = Field(default_factory=list, description="Confirm with the user before use")
 
 
 def _skill_list(resume: Resume) -> list[str]:
