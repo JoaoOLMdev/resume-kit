@@ -11,6 +11,8 @@ The core design decision: **the package never calls an LLM.** It does the determ
 at (parsing files, a strict schema, consistent scoring, keyword matching, rendering). The user's own
 agent does the reasoning and writing, over MCP, the CLI, or the Python API. Keep it that way: no API
 keys, no model calls in `src/`.
+The package makes HTTP requests only in `jobs/`, only to the public no-key job APIs listed there
+(Remotive, Arbeitnow, Greenhouse/Lever boards), and sends only search words, never a resume. No scraping.
 
 ## Commands
 
@@ -50,6 +52,7 @@ src/resume_kit/
   linkedin/        LinkedIn optimizer: model.py (profile + mapping), scoring.py, draft.py
   mcp_server.py    MCP tools + prompts wrapping the above
   cli.py           Typer CLI wrapping the above
+  jobs/            job search: one file per source (JobSource), http.py (the only network code), search.py
 skills/resume-coach/       Claude skill: interviews the user while analysing (SKILL.md + question bank)
 agents/resume-reviewer.md  Claude subagent: critical depth/"AI slop" review, returns questions
 output/                    final resumes per person (git-ignored except README)
@@ -137,6 +140,22 @@ Subagent definitions load at session start: a new or renamed agent isn't availab
 session. The skill's question rules (≤4 per round, ranges as options, no dependent questions in the
 same round, ranges written honestly and never shrunk, check employment type) each came from a real
 test. Keep them unless a new test disproves them.
+
+### Job search (`jobs/`)
+`resume-kit jobs search|rank|save`, MCP `search_jobs`/`rank_jobs`/`save_job_description`, prompt `find_jobs`.
+Every source takes a `fetch(url, params)`; tests pass a fake serving `tests/fixtures/jobs/*.json` (fictional),
+so no test hits the network. `RESUME_KIT_LIVE=1` runs the one live smoke test.
+- `http.get_json` uses urllib (no extra dependency), a generic User-Agent, a timeout, and a per-host
+  minimum interval (`HOST_INTERVALS`: Remotive 30 s, it blocks >2 requests/min). Check a new API's terms
+  and note them in the source's docstring before adding it.
+- Only Remotive searches server-side, and its `search` returns unrelated jobs: every source re-filters
+  locally (`apply_filters`: every query word must appear). Arbeitnow, Greenhouse and Lever have no search.
+- Arbeitnow descriptions are entity-escaped HTML with a real `<p>` footer appended; Greenhouse `content`
+  is escaped too. `html_to_text` loops (parse, unescape) until no tag is left.
+- Remote jobs whose location is "Worldwide"/"Anywhere"/"Remote" pass any location filter, by design.
+- `search_jobs` interleaves sources before `limit`, otherwise the first source fills a small limit.
+- Rank scores are low on real ads (~5-30%): `extract_keywords` takes 40 terms from long descriptions,
+  many of them noise. Compare jobs relative to each other, not to a threshold.
 
 ## Gotchas
 

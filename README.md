@@ -174,6 +174,30 @@ print(report.summary(), report.section_scores)
 The `optimize_linkedin` prompt is the agent workflow: score, ask you a few questions, rewrite each
 section, then score again.
 
+## Find jobs
+
+`resume-kit jobs` searches free public job APIs that need no key, then ranks the jobs against your
+resume with `match_job`. Sources: [Remotive](https://remotive.com/remote-jobs/api) (remote jobs),
+[Arbeitnow](https://www.arbeitnow.com/blog/job-board-api) (mostly Europe), and the public
+[Greenhouse](https://developers.greenhouse.io/job-board.html) and [Lever](https://github.com/lever/postings-api)
+boards of companies you name (the slug in `boards.greenhouse.io/<slug>` or `jobs.lever.co/<slug>`).
+It doesn't scrape LinkedIn, Indeed or any site whose terms forbid it.
+
+```bash
+resume-kit jobs search python --remote --json jobs.json          # Remotive + Arbeitnow
+resume-kit jobs search "data engineer" --company acmewidgets --company lever:bluefinch --json jobs.json
+resume-kit jobs search python --location berlin --source arbeitnow
+resume-kit jobs rank me.json jobs.json --title "Backend Engineer"   # score + matched/missing keywords
+resume-kit jobs save jobs.json 0 -o job-acme.txt                   # then: match / render --variant acme
+```
+
+Every word of the query must appear in the job, so keep it short. Remote jobs open to anyone
+("Worldwide", "Anywhere") pass a `--location` filter. The rank score is the % of the job's keywords your
+resume covers, plus 10 when the job title shares a word with `--title` (default: your headline).
+Remotive asks you to credit it and link to its job page, and to query it at most a few times a day.
+
+MCP tools: `search_jobs`, `rank_jobs`, `save_job_description`; prompt: `find_jobs`.
+
 ## Getting your LinkedIn data
 
 LinkedIn has no public API for full profiles, and resume-kit doesn't scrape. You export your own data:
@@ -184,6 +208,8 @@ LinkedIn has no public API for full profiles, and resume-kit doesn't scrape. You
 ## Privacy
 
 Everything runs locally. resume-kit sends nothing anywhere: your agent decides what goes to its model.
+The one exception is `resume-kit jobs` / `search_jobs`: it sends your search words (never your
+resume) to the public job APIs listed above.
 
 ## Project layout
 

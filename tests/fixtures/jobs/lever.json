@@ -1,0 +1,17 @@
+[
+  {"id": "aaaa-1111", "text": "Platform Engineer",
+   "categories": {"location": "Lisbon, Portugal", "commitment": "Full-time", "team": "Infrastructure",
+                  "department": "Engineering", "allLocations": ["Lisbon, Portugal"]},
+   "workplaceType": "hybrid", "hostedUrl": "https://jobs.lever.co/bluefinch/aaaa-1111",
+   "applyUrl": "https://jobs.lever.co/bluefinch/aaaa-1111/apply", "createdAt": 1764000000000,
+   "descriptionPlain": "Run our Kubernetes clusters with Terraform.",
+   "description": "<div>Run our Kubernetes clusters with Terraform.</div>",
+   "lists": [{"text": "What you bring", "content": "<li>Go or Python</li><li>AWS</li>"}],
+   "additionalPlain": "Fictional company.",
+   "salaryRange": {"currency": "EUR", "interval": "per-year-salary", "min": 60000, "max": 75000}},
+  {"id": "bbbb-2222", "text": "Support Specialist",
+   "categories": {"location": "Anywhere", "commitment": "Part-time", "team": "Support"},
+   "workplaceType": "remote", "hostedUrl": "https://jobs.lever.co/bluefinch/bbbb-2222",
+   "createdAt": 1763900000000, "descriptionPlain": "Help customers by chat and email.",
+   "lists": [], "additionalPlain": ""}
+]

@@ -204,6 +204,58 @@ def optimize_linkedin(path: str) -> str:
     return load_prompt("optimize_linkedin").replace("{{path}}", path)
 
 
+# --- jobs: search free public job APIs and rank them against a resume -------------------------
+
+def _jobs_arg(jobs: list[dict[str, Any]] | dict[str, Any] | str):
+    from resume_kit.jobs import load_jobs
+
+    if isinstance(jobs, str):
+        jobs = json.loads(Path(jobs).read_text(encoding="utf-8") if Path(jobs).exists() else jobs)
+    return load_jobs(jobs)
+
+
+@mcp.tool()
+def search_jobs(query: str = "", location: str = "", remote: bool | None = None,
+                sources: list[str] | None = None, companies: list[str] | None = None,
+                limit: int = 30) -> dict:
+    """Search free public job APIs (no key): remotive, arbeitnow, and public company boards on
+    greenhouse / lever (pass `companies` board slugs, e.g. ["acmewidgets", "lever:bluefinch"]).
+    Default sources: remotive + arbeitnow. Returns {jobs, warnings}; a failing source only adds a
+    warning. Credit the source and keep each job's url when showing results (Remotive's terms)."""
+    from resume_kit.jobs import search_jobs as _search
+
+    return _search(query, location, remote, sources, companies, limit).model_dump()
+
+
+@mcp.tool()
+def rank_jobs(resume: dict[str, Any] | str, jobs: list[dict[str, Any]] | dict[str, Any] | str,
+              title: str = "", location: str = "", remote: bool | None = None, top: int = 10) -> list[dict]:
+    """Rank jobs (search_jobs output, a list of jobs, or a path to a saved jobs JSON) against a
+    resume. Score = % of the job's keywords the resume covers (match_job) + a bonus when the job
+    title shares a word with `title` (default: the resume headline). Each result has matched,
+    missing and plain-language reasons."""
+    from resume_kit.jobs import rank_jobs as _rank
+
+    return [r.model_dump() for r in _rank(_load(resume), _jobs_arg(jobs), title, location, remote, top)]
+
+
+@mcp.tool()
+def save_job_description(job: dict[str, Any], path: str) -> str:
+    """Save one job (from search_jobs/rank_jobs) as a text file, to tailor a resume to it
+    (tailor_to_job prompt, match_job, render_resume with a `variant`)."""
+    from resume_kit.jobs import load_jobs
+    from resume_kit.jobs import save_job_description as _save
+
+    return str(_save(load_jobs([job])[0], path))
+
+
+@mcp.prompt()
+def find_jobs(resume_path: str, query: str = "", location: str = "") -> str:
+    """Find and rank jobs that fit a resume, then pick one to tailor the resume to."""
+    return (load_prompt("find_jobs").replace("{{resume_path}}", resume_path)
+            .replace("{{query}}", query).replace("{{location}}", location))
+
+
 def main() -> None:
     mcp.run()
 
