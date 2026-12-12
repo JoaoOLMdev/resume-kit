@@ -215,8 +215,17 @@ A resume and a LinkedIn profile each hold only part of your career. The career v
 it in one place, as plain Markdown files with YAML frontmatter, so resumes and LinkedIn sections are
 generated from it and no agent asks you the same question twice.
 
-It lives **outside** this repo: `~/.resume-kit/career/` by default, `$RESUME_KIT_HOME/career` if set,
-or any folder with `--vault`. It can be its own private git repo.
+Where it lives: `--vault DIR` if given, else `$RESUME_KIT_HOME/career`, else `career/` at the root of a
+resume-kit checkout (when you run it inside one), else `~/.resume-kit/career/`. The `career/` folder is
+git-ignored by this public repo. Keep it as **its own private git repo** to sync it between machines:
+
+```bash
+resume-kit career init --git --remote git@github.com:<you>/career-private.git   # once
+resume-kit career sync -m "Add 2024 metrics"    # commit, pull --rebase, push; never force-pushes
+```
+
+On a pull conflict, `sync` stops, keeps your commit, and tells you what to run. It never resolves
+conflicts for you.
 
 ```
 profile.md        name, contacts, links, languages, target roles, summary
@@ -236,7 +245,8 @@ resume-kit career import Profile.pdf          # LinkedIn PDF/zip, or a resume .j
 resume-kit career gaps                        # missing dates, metrics, stories, skill evidence, resume-only facts
 resume-kit career add-answer -q "Employment type?" -a contract \
     --entry experience/2021-03-northwind-backend-engineer --field employment_type
-resume-kit career export --role "Backend Engineer" --tags backend --out me.json   # then: resume-kit render me.json
+resume-kit career export --role "Backend Engineer" --out me.json   # then: resume-kit render me.json
+resume-kit career export --role "Tech Lead" --tags leadership     # explicit tags select; the role still ranks
 resume-kit career export --linkedin           # LinkedIn sections as JSON
 resume-kit career show [--entry <id>] [--json]
 ```
@@ -244,7 +254,13 @@ resume-kit career show [--entry <id>] [--json]
 Imports fill empty fields and add new bullets, but **never overwrite** a value already in the vault: a
 different value is listed as a conflict for you to resolve.
 
-MCP tools: `career_get`, `career_import`, `career_add_fact`, `career_gaps`, `career_export_resume`;
+`--role` picks content on its own. It derives tags from the role ("Backend Engineer" -> backend, api,
+sql...). Then it keeps untagged entries and bullets, drops bullets tagged for other targets, and puts
+the best matches first. Answers saved with `add-answer` record the field they fill, so `gaps` stops
+asking about it even if the next agent words the question differently.
+
+MCP tools: `career_get`, `career_import`, `career_add_fact`, `career_gaps`, `career_export_resume`,
+`career_sync`;
 prompt `career_vault` is the agent workflow (read the vault, ask only about gaps, write answers back).
 
 ## Getting your LinkedIn data

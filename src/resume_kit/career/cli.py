@@ -16,6 +16,8 @@ from resume_kit.career import (
     to_linkedin_sections,
     to_resume,
 )
+from resume_kit.career.sync import GitError, init_git
+from resume_kit.career.sync import sync as _sync
 
 app = typer.Typer(help="Career vault: every career fact in one place (Markdown files outside the repo).",
                   no_args_is_help=True)
@@ -32,9 +34,28 @@ def _split(value: str | None) -> list[str] | None:
 
 
 @app.command()
-def init(vault: Path = VaultOpt):
+def init(vault: Path = VaultOpt,
+         git: bool = typer.Option(False, "--git", help="Make the vault its own (private) git repo"),
+         remote: str = typer.Option(None, help="Private remote URL for `career sync` (implies --git)")):
     """Create the vault folder with empty templates (existing files are kept)."""
-    typer.echo(f"Career vault ready at {init_vault(vault)}")
+    root = init_vault(vault)
+    typer.echo(f"Career vault ready at {root}")
+    if git or remote:
+        info = init_git(root, remote)
+        typer.echo(("Initialised" if info["created"] else "Already a") + " git repo"
+                   + (f", remote {info['remote']}" if info["remote"] else " (no remote yet)"))
+
+
+@app.command()
+def sync(vault: Path = VaultOpt, message: str = typer.Option(None, "--message", "-m", help="Commit message")):
+    """Commit vault changes, then pull --rebase and push to its private remote (never force-pushes)."""
+    try:
+        r = _sync(vault, message)
+    except GitError as e:
+        typer.echo(str(e), err=True)
+        raise typer.Exit(1) from e
+    typer.echo(("Committed" if r["committed"] else "Nothing to commit")
+               + (f"; pushed to {r['remote']}" if r["pushed"] else "; no remote" if not r["remote"] else ""))
 
 
 @app.command("import")
