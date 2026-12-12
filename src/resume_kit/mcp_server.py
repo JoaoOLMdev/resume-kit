@@ -128,6 +128,35 @@ def render_resume(resume: dict[str, Any] | str, output_path: str | None = None,
     return str(out.resolve())
 
 
+@mcp.tool()
+def score_linkedin(profile: dict[str, Any] | str, target_role: str | None = None,
+                   job_texts: list[str] | None = None) -> dict:
+    """Score a LinkedIn profile section by section against LinkedIn's limits and practices.
+    `profile`: a LinkedIn Profile.pdf / data-export .zip path, a profile or resume .json path, or the
+    object itself. Returns per-section scores, issues with hints, and `question`s to ask the user
+    (never fill those gaps with guesses). Pass target_role and/or job_texts for keyword coverage."""
+    from resume_kit.linkedin import coerce_profile, load_profile
+    from resume_kit.linkedin import score_linkedin as _score_li
+
+    if isinstance(profile, str) and Path(profile).suffix.lower() in {".pdf", ".zip", ".json"} and Path(profile).exists():
+        p = load_profile(profile)
+    else:
+        p = coerce_profile(profile)
+    report = _score_li(p, target_role, job_texts)
+    return {"summary": report.summary(), "profile": p.model_dump(), **report.model_dump()}
+
+
+@mcp.tool()
+def draft_linkedin_sections(resume: dict[str, Any] | str, target_role: str | None = None,
+                            lang: Literal["auto", "en", "pt", "es"] = "auto") -> dict:
+    """Draft LinkedIn sections from a resume, deterministically: headline candidates, an About
+    skeleton with bracketed slots, hook candidates, skills and top skills, role descriptions, and
+    the questions it couldn't answer. Raw material: rewrite it with the user, then score_linkedin."""
+    from resume_kit.linkedin import linkedin_from_resume
+
+    return linkedin_from_resume(_load(resume), target_role, lang).model_dump()
+
+
 @mcp.prompt()
 def guidelines() -> str:
     """Resume-writing rules shared by all workflows."""
@@ -149,7 +178,7 @@ def tailor_to_job(resume_path: str, job_description: str) -> str:
 
 @mcp.prompt()
 def optimize_linkedin(path: str) -> str:
-    """Improve a LinkedIn profile (headline, About, experience) from its PDF or data export."""
+    """Improve a LinkedIn profile section by section (score -> questions -> rewrite -> re-score)."""
     return load_prompt("optimize_linkedin").replace("{{path}}", path)
 
 

@@ -114,5 +114,52 @@ def prompt(name: str = typer.Argument(None, help="Prompt name; omit to list them
         typer.echo(load_prompt(name))
 
 
+# --- LinkedIn profile optimizer ---------------------------------------------------------------
+linkedin_app = typer.Typer(help="Score and draft LinkedIn profile sections.", no_args_is_help=True)
+app.add_typer(linkedin_app, name="linkedin")
+
+
+@linkedin_app.command("score")
+def linkedin_score(
+    path: Path = typer.Argument(..., help="LinkedIn Profile.pdf, data-export .zip, profile JSON or resume JSON"),
+    role: str = typer.Option(None, "--role", help="Target role, e.g. 'Data Engineer'"),
+    job: list[Path] = typer.Option(None, "--job", help="Job description text file (repeatable)"),
+    as_json: bool = typer.Option(False, "--json"),
+):
+    """Score a LinkedIn profile section by section (headline, About, experience, skills...)."""
+    from resume_kit.linkedin import load_profile, score_linkedin
+
+    jobs = [j.read_text(encoding="utf-8") for j in job or []]
+    report = score_linkedin(load_profile(path), role, jobs or None)
+    if as_json:
+        _echo_json(report.model_dump())
+        return
+    typer.echo(report.summary())
+    typer.echo("  " + "  ".join(f"{k}:{v}" for k, v in report.section_scores.items()))
+    if report.keywords.get("missing"):
+        typer.echo(f"  keywords {report.keywords['match_pct']}% - missing: {', '.join(report.keywords['missing'])}")
+    for i in report.issues:
+        typer.echo(f"\n[{i.severity.upper()}] {i.section} @ {i.location}: {i.message}")
+        if i.text:
+            typer.echo(f"    \"{i.text[:120]}\"")
+        if i.hint:
+            typer.echo(f"    -> {i.hint}")
+        if i.question:
+            typer.echo(f"    ? {i.question}")
+
+
+@linkedin_app.command("draft")
+def linkedin_draft(
+    path: Path = typer.Argument(..., help="Resume JSON"),
+    role: str = typer.Option(None, "--role", help="Target role for the headline"),
+    lang: str = typer.Option("auto", help="Language of the About skeleton: auto, en, pt, es"),
+):
+    """Draft LinkedIn sections (headline candidates, About skeleton, skills) from a resume JSON."""
+    from resume_kit.linkedin import linkedin_from_resume
+
+    resume = Resume.model_validate_json(path.read_text(encoding="utf-8"))
+    _echo_json(linkedin_from_resume(resume, role, lang).model_dump())
+
+
 if __name__ == "__main__":
     app()

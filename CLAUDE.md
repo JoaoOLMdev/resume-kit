@@ -25,6 +25,8 @@ python -m venv .venv && .venv/Scripts/python -m pip install -e ".[mcp,dev]"   # 
 .venv/Scripts/resume-kit render examples/sample_resume.json   # publishes to output/<name>/
 .venv/Scripts/resume-kit render tailored.json --variant acme      # job-tailored copy, keeps the general one
 .venv/Scripts/resume-kit match resume.json job.txt
+.venv/Scripts/resume-kit linkedin score Profile.pdf --role "Data Engineer" --job job.txt
+.venv/Scripts/resume-kit linkedin draft resume.json          # LinkedIn section drafts from a resume
 .venv/Scripts/resume-kit-mcp                                  # MCP server (stdio)
 ```
 
@@ -41,6 +43,7 @@ src/resume_kit/
   render.py        HTML/Markdown/PDF, localization, publish() to output/
   templates/       Jinja2 HTML templates (classic.html.j2)
   prompts/         markdown workflows the agent follows (shipped as package data)
+  linkedin/        LinkedIn optimizer: model.py (profile + mapping), scoring.py, draft.py
   mcp_server.py    MCP tools + prompts wrapping the above
   cli.py           Typer CLI wrapping the above
 skills/resume-coach/       Claude skill: interviews the user while analysing (SKILL.md + question bank)
@@ -99,6 +102,19 @@ plus `resume-<lang>[-<variant>].json` (the source of truth to edit and re-render
 single column, real text, no tables or images. URLs and emails render as clickable links through the `href` filter (adds `https://` or `mailto:`).
 `h2` has `break-after: avoid` so a heading never ends a
 page alone. Check that a real resume still fits **one page** after changing spacing.
+
+### LinkedIn optimizer (`linkedin/`)
+`load_profile` (PDF/ZIP/profile JSON/resume JSON) -> `LinkedInProfile` -> `score_linkedin(profile, target_role, job_texts)`
+-> section scores + issues with `hint` and `question`. `linkedin_from_resume` drafts sections without an LLM.
+- `None` means **unknown** (featured, open_to_work, custom_url from a ZIP). Unknowns become `info` issues with
+  a question, carry no penalty, and an info-only section is left out of the total. Don't turn them into penalties.
+- The PDF export only has the 3 "Top skills": `skills_complete=False`, so the skill count isn't checked.
+- `check_bullet` is reused on description lines, minus its first-person note (first person is normal on LinkedIn).
+  Marked lines ("- ", "• ") are bullets. When no line is marked, every line is one, so a lone
+  "Responsible for tests." is still checked.
+- The hook check counts named details per sentence. Plain `specificity()` counted "She builds..." as a name.
+- Top-skill alignment compares against job-ad keywords only. Role title words ("backend", "engineer") aren't skills.
+- `LIMITS` come from third-party guides (LinkedIn's Help Center has no table), checked 2026-12-12. Re-check them in the live editor.
 
 ### Skill + agent
 `skills/` and `agents/` are the sources. `.claude/skills/resume-coach` and `.claude/agents` are local
