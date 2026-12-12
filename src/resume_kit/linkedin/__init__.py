@@ -9,6 +9,7 @@ from resume_kit.linkedin.model import (
     profile_from_resume,
 )
 from resume_kit.linkedin.scoring import LIMITS, LinkedInIssue, LinkedInReport, score_linkedin
+from resume_kit.linkedin.vault import compare_vault, draft_from_vault, profile_from_vault
 
 __all__ = [
     "LIMITS",
@@ -17,8 +18,11 @@ __all__ = [
     "LinkedInProfile",
     "LinkedInReport",
     "coerce_profile",
+    "compare_vault",
+    "draft_from_vault",
     "linkedin_from_resume",
     "load_profile",
     "profile_from_resume",
+    "profile_from_vault",
     "score_linkedin",
 ]

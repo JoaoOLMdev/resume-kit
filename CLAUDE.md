@@ -31,6 +31,8 @@ python -m venv .venv && .venv/Scripts/python -m pip install -e ".[mcp,dev]"   # 
 .venv/Scripts/resume-kit render resume.json --template modern # second ATS-safe template
 .venv/Scripts/resume-kit linkedin score Profile.pdf --role "Data Engineer" --job job.txt
 .venv/Scripts/resume-kit linkedin draft resume.json          # LinkedIn section drafts from a resume
+.venv/Scripts/resume-kit linkedin score Profile.pdf --use-vault --import-to-vault   # + resume-vs-LinkedIn diff, merge
+.venv/Scripts/resume-kit linkedin draft --vault DIR          # drafts from the vault (no PATH = vault)
 .venv/Scripts/resume-kit-mcp                                  # MCP server (stdio)
 .venv/Scripts/resume-kit career init|import <file>|show|gaps|export|add-answer   # career vault (--vault DIR)
 ```
@@ -133,6 +135,13 @@ page alone. Check that a real resume still fits **one page** after changing spac
   "Responsible for tests." is still checked.
 - The hook check counts named details per sentence. Plain `specificity()` counted "She builds..." as a name.
 - Top-skill alignment compares against job-ad keywords only. Role title words ("backend", "engineer") aren't skills.
+- Vault wiring (`linkedin/vault.py`) uses only career's public API (`Vault.load`, `to_linkedin_sections`,
+  `to_resume`, `import_linkedin`). `compare_vault` diffs resume-visible vs LinkedIn facts into a `consistency`
+  section; LinkedIn-only facts are `info` (may be deliberate). Unverified vault metrics go to
+  `unverified_metrics` + a question, never into draft text. Typer can't give `--vault` an optional value,
+  so CLI = `--vault DIR` | `--use-vault` (default vault) | no PATH (= vault); MCP takes `vault=true|"dir"`.
+- The synthetic LinkedIn PDF needs more 10.5pt body lines than 12pt lines: the parser takes the most
+  common size as body, and with too few body lines it silently finds no roles.
 - `LIMITS` come from third-party guides (LinkedIn's Help Center has no table), checked 2026-12-12. Re-check them in the live editor.
 
 ### Career vault (`career/`)
