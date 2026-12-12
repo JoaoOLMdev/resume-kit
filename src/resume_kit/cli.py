@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import warnings
 from pathlib import Path
 
 import typer
@@ -87,7 +88,12 @@ def render_cmd(
     to <out-dir>/<name>/ (file + the resume JSON it came from)."""
     resume = Resume.model_validate_json(path.read_text(encoding="utf-8"))
     if output is None:
-        typer.echo(f"Saved {render.publish(resume, fmt, lang, template, out_dir, variant)}")
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always", render.PageFitWarning)
+            saved = render.publish(resume, fmt, lang, template, out_dir, variant)
+        typer.echo(f"Saved {saved}")
+        for w in caught:
+            typer.echo(f"Warning: {w.message}", err=True)
         return
     ext = output.suffix.lower()
     if ext == ".pdf":
@@ -112,6 +118,32 @@ def prompt(name: str = typer.Argument(None, help="Prompt name; omit to list them
         typer.echo("\n".join(list_prompts()))
     else:
         typer.echo(load_prompt(name))
+
+
+@app.command()
+def compare(
+    before: Path = typer.Argument(..., help="Resume JSON before the rewrite"),
+    after: Path = typer.Argument(..., help="Resume JSON after the rewrite"),
+    as_json: bool = typer.Option(False, "--json"),
+):
+    """Compare two resume JSONs: score and category deltas, and numbers that disappeared."""
+    from resume_kit.scoring import compare_resumes
+
+    load = lambda p: Resume.model_validate_json(p.read_text(encoding="utf-8"))  # noqa: E731
+    report = compare_resumes(load(before), load(after))
+    if as_json:
+        _echo_json(report.model_dump())
+        return
+    typer.echo(report.summary())
+    for cat, d in report.category_deltas.items():
+        if d["delta"]:
+            typer.echo(f"  {cat}: {d['before']} -> {d['after']} ({d['delta']:+d})")
+    for n in report.lost_numbers:
+        typer.echo(f"\n[LOST] {n.value} @ {n.location}: \"{n.text[:120]}\"")
+    for i in report.new_issues:
+        typer.echo(f"\n[NEW {i['severity'].upper()}] {i['category']} @ {i['location']}: {i['message']}")
+    for w in report.warnings:
+        typer.echo(f"\nWarning: {w}")
 
 
 if __name__ == "__main__":

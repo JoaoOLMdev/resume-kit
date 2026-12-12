@@ -8,6 +8,7 @@ import shutil
 import subprocess
 import tempfile
 import unicodedata
+import warnings
 from pathlib import Path
 
 from jinja2 import Environment, PackageLoader, select_autoescape
@@ -85,6 +86,8 @@ def available_templates() -> list[str]:
 def to_html(resume: Resume, template: str = "classic", lang: str = "auto") -> str:
     """lang: 'auto' (detect from the resume text), 'en', 'pt' or 'es'."""
     lang = _resolve_lang(resume, lang)
+    if template not in available_templates():
+        raise ValueError(f"Unknown template '{template}'. Use one of: {', '.join(available_templates())}")
     return _env.get_template(f"{template}.html.j2").render(r=resume, t=LABELS[lang], lang=lang)
 
 
@@ -189,6 +192,32 @@ def to_pdf(resume: Resume, output: str | Path, template: str = "classic", lang: 
 DEFAULT_OUTPUT_DIR = Path("output")
 
 
+class PageFitWarning(UserWarning):
+    """A rendered resume has more pages than its career length warrants."""
+
+
+def pdf_page_count(path: str | Path) -> int:
+    import pymupdf
+
+    with pymupdf.open(path) as doc:
+        return doc.page_count
+
+
+def page_fit(resume: Resume, pdf_path: str | Path, max_pages: int | None = None) -> dict:
+    """Page count of a rendered PDF against the limit: 1 page under 10 years of experience, 2 from
+    there on (`scoring.ats.recommended_pages`), unless `max_pages` is given.
+    Returns {pages, max_pages, fits, message}."""
+    from resume_kit.scoring.ats import recommended_pages, years_of_experience
+
+    limit = max_pages or recommended_pages(resume)
+    pages = pdf_page_count(pdf_path)
+    fits = pages <= limit
+    message = (f"{pages} page(s), within the {limit}-page limit." if fits else
+               f"The PDF has {pages} pages; aim for {limit} for {years_of_experience(resume):g} years of "
+               "experience. Cut older roles to 1-2 bullets, drop repeated points, or shorten the summary.")
+    return {"pages": pages, "max_pages": limit, "fits": fits, "message": message}
+
+
 def slugify(text: str) -> str:
     """'Zoë Núñez Gonçalves' -> 'zoe-nunez-goncalves'."""
     ascii_text = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode()
@@ -200,7 +229,8 @@ def publish(resume: Resume, fmt: str = "pdf", lang: str = "auto", template: str 
     """Write the final version to <out_dir>/<name>/: '<name>-cv-<lang>[-<variant>].<fmt>' plus
     'resume-<lang>[-<variant>].json' (the source of truth to edit and re-render later).
     `variant` names a tailored version (e.g. the company) so it doesn't overwrite the general one.
-    Re-publishing the same lang + variant overwrites it."""
+    Re-publishing the same lang + variant overwrites it.
+    A PDF longer than `page_fit` allows emits a PageFitWarning (the file is still written)."""
     lang = _resolve_lang(resume, lang)
     slug = slugify(resume.basics.name)
     suffix = f"{lang}-{slugify(variant)}" if variant else lang
@@ -209,7 +239,11 @@ def publish(resume: Resume, fmt: str = "pdf", lang: str = "auto", template: str 
     (folder / f"resume-{suffix}.json").write_text(resume.model_dump_json(indent=2), encoding="utf-8")
     target = folder / f"{slug}-cv-{suffix}.{fmt}"
     if fmt == "pdf":
-        return to_pdf(resume, target, template, lang)
+        pdf = to_pdf(resume, target, template, lang)
+        fit = page_fit(resume, pdf)
+        if not fit["fits"]:
+            warnings.warn(fit["message"], PageFitWarning, stacklevel=2)
+        return pdf
     if fmt == "md":
         target.write_text(to_markdown(resume, lang), encoding="utf-8")
     elif fmt == "html":
