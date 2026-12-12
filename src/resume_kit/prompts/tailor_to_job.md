@@ -9,11 +9,24 @@ Job description:
 ```
 
 Follow the resume-kit guidelines (prompt `guidelines`): never add a skill or experience the candidate doesn't have.
+The career vault (prompt `career_vault`) holds every fact; tailored resumes are exported from it.
 
-1. Load the resume (`parse_resume`, or a saved `.json`), structured and validated.
-2. Call `match_job` with the job description. Report the match % and the missing keywords.
-3. Go through the missing keywords with the user: which ones do they really have? Drop false keywords (company names, generic words).
-4. Read the job's top 3-5 requirements. Reorder bullets and skills so the most relevant come first, and rewrite bullets to use the job's wording where it is honest to do so.
-5. Adjust the headline and summary toward this role.
-6. Run `check_bullets` on changed bullets and `match_job` again; show before/after match %.
-7. Save as a new file (e.g. `resume-<company>.json`) and render it. Keep the original unchanged.
+1. Call `career_get`. If there is no vault, offer `resume-kit career init`; without one, load the resume
+   (`parse_resume`, or a saved `.json`), structured and validated, and skip the `career_*` steps.
+   If `{{resume_path}}` isn't in the vault yet, `career_import` it and resolve any `conflicts` by asking.
+2. Export a first draft with `career_export_resume(target_role=<the job title>)` and call `match_job`
+   with the job description. Report the match % and the missing keywords.
+3. Go through the missing keywords with the user: which ones do they really have? Drop false keywords
+   (company names, generic words). Check the vault first: a skill or bullet may already be there with
+   tags that kept it out of the export. Save each confirmed skill with `career_add_fact(entry="skills",
+   value={"name": ..., "evidence": [<entry ids>]})`.
+4. Ask only the `career_gaps` that matter for this job (metrics and stories of the relevant roles), at
+   most 4 per round, and save each answer with `career_add_fact`.
+5. Read the job's top 3-5 requirements. Pick the `tags` that select the matching entries and bullets,
+   and save bullets rewritten in the job's wording (where it is honest) as `highlights` with those tags.
+6. Adjust the headline and summary toward this role.
+7. `career_export_resume(target_role=..., tags=[...])`, `check_bullets` on changed bullets, `match_job`
+   again; show before/after match % and run `compare_resumes` against the first draft so no real number
+   was lost.
+8. Render it with `render_resume(..., variant=<company>)` so the general resume is kept.
+9. If answers were saved and the vault is a git repo, finish with `career_sync`.
