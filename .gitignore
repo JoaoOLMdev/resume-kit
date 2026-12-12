@@ -20,3 +20,7 @@ build/
 # final resumes (personal data): output/<name>/ - see output/README.md
 output/*
 !output/README.md
+
+# career vault (personal data) belongs outside the repo; safety net in case one lands here
+/career/
+/.resume-kit/

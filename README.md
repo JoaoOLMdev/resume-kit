@@ -73,7 +73,7 @@ Then just ask:
 
 ### Prompts
 
-`guidelines`, `improve_resume`, `tailor_to_job` and `optimize_linkedin` are step-by-step workflows
+`guidelines`, `improve_resume`, `tailor_to_job`, `optimize_linkedin` and `career_vault` are step-by-step workflows
 in [`src/resume_kit/prompts/`](src/resume_kit/prompts). They're plain markdown: improve them and the agent improves.
 
 ### Claude skill: resume-coach
@@ -198,6 +198,44 @@ Remotive asks you to credit it and link to its job page, and to query it at most
 
 MCP tools: `search_jobs`, `rank_jobs`, `save_job_description`; prompt: `find_jobs`.
 
+## Career vault
+
+A resume and a LinkedIn profile each hold only part of your career. The career vault keeps **all** of
+it in one place, as plain Markdown files with YAML frontmatter, so resumes and LinkedIn sections are
+generated from it and no agent asks you the same question twice.
+
+It lives **outside** this repo: `~/.resume-kit/career/` by default, `$RESUME_KIT_HOME/career` if set,
+or any folder with `--vault`. It can be its own private git repo.
+
+```
+profile.md        name, contacts, links, languages, target roles, summary
+skills.md         skill -> level, years, evidence (ids of entries that prove it)
+experience/       2021-03-northwind-backend-engineer.md  (facts in frontmatter, story in the body)
+projects/  education/  certifications/  achievements/
+qa/               interview answers (question, answer, date, source)
+```
+
+Frontmatter holds the facts (dates, company, employment type, tech, metrics as
+`{value, unit, context, verified}`, tags, `visibility: resume|linkedin|both|private`, `sources`,
+`updated`). The body holds the story: problem, approach, decisions, outcome.
+
+```bash
+resume-kit career init
+resume-kit career import Profile.pdf          # LinkedIn PDF/zip, or a resume .json
+resume-kit career gaps                        # missing dates, metrics, stories, skill evidence, resume-only facts
+resume-kit career add-answer -q "Employment type?" -a contract \
+    --entry experience/2021-03-northwind-backend-engineer --field employment_type
+resume-kit career export --role "Backend Engineer" --tags backend --out me.json   # then: resume-kit render me.json
+resume-kit career export --linkedin           # LinkedIn sections as JSON
+resume-kit career show [--entry <id>] [--json]
+```
+
+Imports fill empty fields and add new bullets, but **never overwrite** a value already in the vault: a
+different value is listed as a conflict for you to resolve.
+
+MCP tools: `career_get`, `career_import`, `career_add_fact`, `career_gaps`, `career_export_resume`;
+prompt `career_vault` is the agent workflow (read the vault, ask only about gaps, write answers back).
+
 ## Getting your LinkedIn data
 
 LinkedIn has no public API for full profiles, and resume-kit doesn't scrape. You export your own data:
@@ -220,6 +258,7 @@ src/resume_kit/
   scoring/           rule-based checks + word lists (extend them!)
   matching.py        job description keyword matching
   render.py          HTML / Markdown / PDF output, templates/ for HTML
+  career/            career vault: Markdown store, import/merge, export, gaps
   prompts/           agent workflows (markdown)
   mcp_server.py      MCP tools + prompts
   cli.py             command line

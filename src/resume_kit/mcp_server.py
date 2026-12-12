@@ -13,7 +13,7 @@ from typing import Any, Literal
 
 from pydantic import ValidationError
 
-from resume_kit import render
+from resume_kit import career, render
 from resume_kit.matching import match_job as _match_job
 from resume_kit.parsers import parse_file
 from resume_kit.prompts import load_prompt
@@ -254,6 +254,72 @@ def find_jobs(resume_path: str, query: str = "", location: str = "") -> str:
     """Find and rank jobs that fit a resume, then pick one to tailor the resume to."""
     return (load_prompt("find_jobs").replace("{{resume_path}}", resume_path)
             .replace("{{query}}", query).replace("{{location}}", location))
+
+
+# ---- career vault ------------------------------------------------------------------
+# The vault (default ~/.resume-kit/career) stores every career fact; resumes are exported from it.
+
+
+@mcp.tool()
+def career_get(entry: str | None = None, vault: str | None = None) -> dict:
+    """Read the career vault: profile, skills and every entry (frontmatter facts + story body).
+    Read it BEFORE asking the user anything; pass `entry` (e.g. 'experience/2021-03-acme-dev') for one."""
+    v = career.Vault.load(vault)
+    if entry:
+        e = v.get(entry)
+        return {"id": e.id, **e.frontmatter(), "body": e.body}
+    return v.to_dict()
+
+
+@mcp.tool()
+def career_import(path: str | None = None, resume: dict[str, Any] | None = None, vault: str | None = None) -> dict:
+    """Merge a resume (JSON path, a LinkedIn PDF/zip, or a structured `resume` object) into the vault.
+    Empty fields are filled and bullets added; differing values are returned as `conflicts` and NOT
+    applied: show them to the user and let them choose (then career_add_fact with their choice)."""
+    v = career.Vault.load(vault)
+    if resume is not None:
+        report = career.import_resume(v, Resume.model_validate(resume), ref=path or "agent")
+    elif path:
+        report = career.import_file(v, path)
+    else:
+        raise ValueError("Pass a path or a resume object")
+    v.save()
+    return {"summary": report.summary(), **report.model_dump()}
+
+
+@mcp.tool()
+def career_add_fact(question: str, answer: str, entry: str | None = None, field: str | None = None,
+                    value: Any = None, tags: list[str] | None = None, vault: str | None = None) -> dict:
+    """Save a user's interview answer so it is never asked again (stored in qa/), and optionally apply
+    it to an entry: field 'metrics' (value {value, unit, context, verified}), 'highlights' (a bullet),
+    'story' (appended to the body), 'tech'/'tags' (appended), any other field (set). Entry 'skills'
+    with value {name, level, years, evidence: [entry ids]} adds or updates a skill."""
+    v = career.Vault.load(vault)
+    result = career.add_fact(v, question, answer, entry, field, value, tags)
+    v.save()
+    return result
+
+
+@mcp.tool()
+def career_gaps(vault: str | None = None) -> list[dict]:
+    """What the vault lacks (dates, metrics, stories, employment type, skill evidence, facts only on the
+    resume or only on LinkedIn), each with a suggested question. Already-answered questions are skipped."""
+    return [g.model_dump() for g in career.find_gaps(career.Vault.load(vault))]
+
+
+@mcp.tool()
+def career_export_resume(target_role: str | None = None, tags: list[str] | None = None, lang: str | None = None,
+                         linkedin: bool = False, vault: str | None = None) -> dict:
+    """Build a resume (JSON Resume schema) from the vault, selecting entries/bullets by `tags`; pass it
+    to score_resume / render_resume. With linkedin=True, returns LinkedIn sections instead."""
+    v = career.Vault.load(vault)
+    return career.to_linkedin_sections(v) if linkedin else career.to_resume(v, target_role, tags, lang).model_dump()
+
+
+@mcp.prompt()
+def career_vault() -> str:
+    """Workflow: keep every career fact in the vault, ask only about gaps, export resumes from it."""
+    return load_prompt("career_vault")
 
 
 def main() -> None:
