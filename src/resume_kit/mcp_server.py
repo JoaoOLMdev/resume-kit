@@ -97,10 +97,13 @@ def check_bullets(bullets: list[str]) -> list[dict]:
 
 
 @mcp.tool()
-def match_job(resume: dict[str, Any] | str, job_description: str, extra_terms: list[str] | None = None) -> dict:
-    """Compare a resume with a job description: match %, matched and missing keywords.
+def match_job(resume: dict[str, Any] | str, job_description: str, extra_terms: list[str] | None = None,
+              company: str = "") -> dict:
+    """Compare a resume with a job description: weighted match %, matched and missing keywords,
+    and the ad's required / nice-to-have keywords (missing_required first to discuss). Pass the
+    hiring `company` so its name isn't reported as missing.
     Only add missing keywords the candidate really has: confirm with the user."""
-    return _match_job(_load(resume), job_description, extra_terms).model_dump()
+    return _match_job(_load(resume), job_description, extra_terms, company=company).model_dump()
 
 
 @mcp.tool()
@@ -231,9 +234,10 @@ def search_jobs(query: str = "", location: str = "", remote: bool | None = None,
 def rank_jobs(resume: dict[str, Any] | str, jobs: list[dict[str, Any]] | dict[str, Any] | str,
               title: str = "", location: str = "", remote: bool | None = None, top: int = 10) -> list[dict]:
     """Rank jobs (search_jobs output, a list of jobs, or a path to a saved jobs JSON) against a
-    resume. Score = % of the job's keywords the resume covers (match_job) + a bonus when the job
-    title shares a word with `title` (default: the resume headline). Each result has matched,
-    missing and plain-language reasons."""
+    resume. Score = weighted % of the job's keywords the resume covers (match_job: requirements
+    count 3x, nice-to-have 1x) + a bonus when the job title shares a word with `title` (default:
+    the resume headline). Each result has matched, missing, missing_required and plain-language
+    reasons."""
     from resume_kit.jobs import rank_jobs as _rank
 
     return [r.model_dump() for r in _rank(_load(resume), _jobs_arg(jobs), title, location, remote, top)]
