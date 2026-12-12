@@ -19,7 +19,9 @@ from resume_kit.career import (
     to_linkedin_sections,
     to_resume,
 )
-from resume_kit.career.models import Experience
+from resume_kit.career.export import role_terms
+from resume_kit.career.gaps import similar_questions
+from resume_kit.career.models import Experience, Highlight, Project
 from resume_kit.parsers.base import ParseResult
 from resume_kit.schema import Basics, Education, Resume, Skill, Work
 
@@ -67,12 +69,18 @@ def test_init_creates_layout(tmp_path):
     assert init_vault(root) == root  # idempotent
 
 
-def test_vault_path_env_and_repo_guard(tmp_path, monkeypatch):
+def test_vault_path_env_checkout_and_repo_guard(tmp_path, monkeypatch):
     monkeypatch.setenv("RESUME_KIT_HOME", str(tmp_path / "home"))
     assert resolve_vault_path() == tmp_path / "home" / "career"
     repo_root = Path(__file__).resolve().parents[1]
+    monkeypatch.delenv("RESUME_KIT_HOME")
+    monkeypatch.chdir(repo_root / "tests")
+    assert resolve_vault_path() == repo_root / "career"  # inside a checkout: <repo>/career (git-ignored)
+    assert resolve_vault_path(repo_root / "career") == repo_root / "career"
     with pytest.raises(ValueError, match="inside the resume-kit repository"):
-        resolve_vault_path(repo_root / "career")
+        resolve_vault_path(repo_root / "output" / "career")
+    monkeypatch.chdir(tmp_path)
+    assert resolve_vault_path() == Path.home() / ".resume-kit" / "career"
 
 
 def test_round_trip_keeps_user_text(vault):
@@ -201,3 +209,126 @@ def test_cli(tmp_path):
     assert res.exit_code == 0
     assert Resume.model_validate_json(out.read_text(encoding="utf-8")).work[0].name == "Northwind Ltd"
     assert runner.invoke(app, ["career", "show", "--vault", vdir]).exit_code == 0
+
+
+def test_loose_qa_matching(vault):
+    import_resume(vault, _resume(), ref="cv.json")
+    eid = "experience/2018-01-fabrikam-junior-developer"
+    kinds = lambda: {g.kind for g in find_gaps(vault) if g.entry == eid}  # noqa: E731
+    assert {"metrics", "story", "employment_type"} <= kinds()
+
+    # same entry + field: answered, whatever the wording
+    add_fact(vault, "Numbers?", "300 clients", entry=eid, field="metrics", value={"value": 300, "unit": "clients"})
+    assert "metrics" not in kinds() and "unverified_metrics" not in kinds()
+    # no field recorded: a reworded question still counts (accents, punctuation, word order)
+    add_fact(vault, "Qual foi o problema mais difícil que você resolveu, e o resultado?", "...", entry=eid)
+    assert "story" in kinds()  # different language: not similar enough
+    add_fact(vault, "hardest problem you solved as Junior Developer at Fabrikam - approach & result", "...",
+             entry=eid)
+    assert "story" not in kinds()
+    # a recorded field that differs is not overridden by similar wording
+    add_fact(vault, "Was Junior Developer at Fabrikam full-time, part-time, contract, freelance or an internship?",
+             "Remote", entry=eid, field="location")
+    assert "employment_type" in kinds()
+    # skills: the answer records skills.<name>
+    add_fact(vault, "Python where?", "Northwind", entry="skills", value={"name": "Python", "evidence": [eid]})
+    assert not any(g.field == "skills.Python" for g in find_gaps(vault))
+    # gap fields can be passed straight back to add_fact
+    add_fact(vault, "Redis where?", "At Northwind", entry="skills", field="skills.Redis",
+             value="experience/2021-03-northwind-ltd-backend-engineer")
+    assert vault.skills.find("redis").evidence == ["experience/2021-03-northwind-ltd-backend-engineer"]
+    add_fact(vault, "Dates?", "Jan 2018 to Feb 2021", entry=eid, field="dates",
+             value={"start": "2018-01", "end": "2021-02"})
+    assert "dates" not in kinds()
+
+    assert similar_questions("When did you start and leave Acme (month/year)?",
+                             "When did you start at Acme, and when did you leave?")
+    assert not similar_questions("Where did you use Python?", "Where did you use Redis?")
+
+
+def test_target_role_selects_and_orders(vault):
+    import_resume(vault, _resume(), ref="cv.json")
+    nw = vault.get("experience/2021-03-northwind-ltd-backend-engineer")
+    nw.highlights = [Highlight(text="Redesigned the onboarding screens in React", tags=["frontend"]),
+                     Highlight(text="Wrote the team's incident runbook"),
+                     Highlight(text="Split the billing monolith into three services behind a REST API",
+                               tags=["backend"]),
+                     Highlight(text="Moved nightly reports to SQL views")]
+    vault.add(Project(name="Pixel Garden", description="React component gallery", tech=["react"],
+                      tags=["frontend"]), "pixel-garden")
+    vault.add(Project(name="Queue Lens", description="Kafka lag dashboard", tech=["python", "kafka"]),
+              "queue-lens")
+
+    assert {"backend", "api", "sql"} <= role_terms("Senior Backend Engineer")
+    assert {"data", "sql"} <= role_terms("Engenheiro de Dados")
+
+    r = to_resume(vault, target_role="Senior Backend Engineer")
+    bullets = r.work[0].highlights
+    assert bullets[0].startswith("Split the billing monolith")  # tagged + text match first
+    assert bullets[1].startswith("Moved nightly reports to SQL")  # text match next
+    assert all("React" not in b for b in bullets)  # tagged for another target: left out
+    assert "Wrote the team's incident runbook" in bullets  # untagged: kept
+    assert [p.name for p in r.projects] == ["Queue Lens"]
+    assert r.basics.label == "Senior Backend Engineer"
+
+    # explicit tags win the selection; the role still orders
+    r = to_resume(vault, target_role="Senior Backend Engineer", tags=["frontend"])
+    assert all("Split the billing" not in b for b in r.work[0].highlights)  # tagged backend: filtered out
+    assert r.work[0].highlights[0].startswith("Redesigned")
+    assert next(p.name for p in r.projects) == "Pixel Garden"
+    # a role whose terms match no tag in the vault filters nothing
+    r = to_resume(vault, target_role="Product Designer")
+    assert len(r.work[0].highlights) == 4
+
+
+def _git_env(monkeypatch):
+    for k, v in (("GIT_AUTHOR_NAME", "Test"), ("GIT_AUTHOR_EMAIL", "test@example.com"),
+                 ("GIT_COMMITTER_NAME", "Test"), ("GIT_COMMITTER_EMAIL", "test@example.com")):
+        monkeypatch.setenv(k, v)
+
+
+def test_sync_with_local_bare_remote(tmp_path, monkeypatch):
+    import shutil
+    import subprocess
+
+    from resume_kit.career.sync import GitError, init_git, sync
+
+    if shutil.which("git") is None:
+        pytest.skip("git not installed")
+    _git_env(monkeypatch)
+    remote = tmp_path / "remote.git"
+    subprocess.run(["git", "init", "--bare", str(remote)], check=True, capture_output=True)
+    subprocess.run(["git", "-C", str(remote), "symbolic-ref", "HEAD", "refs/heads/main"], check=True)
+    a = init_vault(tmp_path / "a")
+    with pytest.raises(GitError, match="not a git repo"):
+        sync(a)
+    info = init_git(a, str(remote))
+    assert info["created"] and (a / ".gitattributes").exists()
+    r = sync(a, "first")
+    assert r["committed"] and r["pushed"] and not r["pulled"]
+    assert sync(a)["committed"] is False  # nothing changed
+
+    # a second machine clones, edits and pushes; the first one pulls it back
+    b = tmp_path / "b"
+    subprocess.run(["git", "clone", str(remote), str(b)], check=True, capture_output=True)
+    vb = Vault.load(b)
+    vb.profile.headline = "Platform Engineer"
+    vb.save()
+    assert sync(b)["pushed"]
+    va = Vault.load(a)
+    add_fact(va, "Target role?", "Platform engineering")  # a new qa/ file: no overlap with B's edit
+    va.save()
+    r = sync(a)
+    assert r["committed"] and r["pulled"] and r["pushed"]
+    assert Vault.load(a).profile.headline == "Platform Engineer"
+
+    # conflicting edits: sync stops, aborts the rebase and pushes nothing
+    for root, value in ((b, "From B"), (a, "From A")):
+        v = Vault.load(root)
+        v.profile.summary = value
+        v.save()
+    sync(b)
+    with pytest.raises(GitError, match="conflict"):
+        sync(a)
+    assert not (a / ".git" / "rebase-merge").exists()
+    assert Vault.load(a).profile.summary == "From A"

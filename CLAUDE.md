@@ -32,7 +32,7 @@ python -m venv .venv && .venv/Scripts/python -m pip install -e ".[mcp,dev]"   # 
 .venv/Scripts/resume-kit linkedin score Profile.pdf --role "Data Engineer" --job job.txt
 .venv/Scripts/resume-kit linkedin draft resume.json          # LinkedIn section drafts from a resume
 .venv/Scripts/resume-kit-mcp                                  # MCP server (stdio)
-.venv/Scripts/resume-kit career init|import <file>|show|gaps|export|add-answer   # career vault (--vault DIR)
+.venv/Scripts/resume-kit career init [--git --remote URL]|import <file>|show|gaps|export|add-answer|sync   # vault
 ```
 
 Set `PYTHONIOENCODING=utf-8` when running the CLI in Git Bash, or Portuguese text prints garbled.
@@ -48,7 +48,7 @@ src/resume_kit/
   scoring/compare.py  before/after diff: category deltas, numbers lost/added
   matching.py      job description -> keywords -> matched/missing
   render.py        HTML/Markdown/PDF, localization, publish() to output/
-  career/          career vault: models, store (Markdown+YAML I/O), importer, export (+add_fact), gaps, cli
+  career/          career vault: models, store (Markdown+YAML I/O), importer, export (+add_fact), gaps, sync, cli
   templates/       Jinja2 HTML templates (classic, modern)
   prompts/         markdown workflows the agent follows (shipped as package data)
   linkedin/        LinkedIn optimizer: model.py (profile + mapping), scoring.py, draft.py
@@ -136,10 +136,14 @@ page alone. Check that a real resume still fits **one page** after changing spac
 - `LIMITS` come from third-party guides (LinkedIn's Help Center has no table), checked 2026-12-12. Re-check them in the live editor.
 
 ### Career vault (`career/`)
-The source of truth for all career facts, stored **outside the repo** (`~/.resume-kit/career`,
-`$RESUME_KIT_HOME/career`, or `--vault`). `resolve_vault_path` refuses any folder inside a checkout whose
-pyproject is resume-kit, and `/career/` + `/.resume-kit/` are git-ignored at the root as a safety net
-(an unanchored `career/` pattern would ignore `src/resume_kit/career/`).
+The source of truth for all career facts. Location (first match): `--vault`, `$RESUME_KIT_HOME/career`,
+`<checkout>/career` when run inside a resume-kit checkout, `~/.resume-kit/career`. Inside a checkout
+`resolve_vault_path` allows only `<checkout>/career` and refuses any other folder. `/career/` and
+`/.resume-kit/` are git-ignored at the root (an unanchored `career/` pattern would ignore
+`src/resume_kit/career/`). The vault is its **own private git repo**: `career init --git --remote URL`,
+then `career sync` (`sync.py`: add, commit, `pull --rebase`, push). It never force-pushes. On a pull
+conflict it runs `rebase --abort` and raises `GitError` with the commands to run, so it never
+auto-resolves. Two machines editing adjacent lines of one file (e.g. profile.md) do conflict.
 - One `.md` per entry: YAML frontmatter = facts, body = story. Entry id = path without `.md`
   (`experience/2021-03-acme-dev`). Files starting with `_` are templates and are skipped.
 - Round trip: `load_entry` keeps the raw text and the loaded frontmatter; `dump_entry` returns the raw
@@ -150,9 +154,16 @@ pyproject is resume-kit, and `/career/` + `/.resume-kit/` are git-ignored at the
   precision (`2021-03` vs `2021-03-01`) and company suffixes (`Acme Ltd` vs `Acme`) are not conflicts.
   Experience match = same company (`_company_key`, fuzzy) + overlapping dates, or similar title when
   dates are missing. Bullets/links/languages/skills are unioned.
-- `add_fact` always writes a `qa/` entry (so `find_gaps` skips answered questions) and applies the
-  answer directly, since it is the user's own word. `to_resume` tag rule: untagged items always kept,
-  tagged ones only on overlap, matching bullets first.
+- `add_fact` always writes a `qa/` entry with the `field` it filled (`skills.<name>` for skills) and
+  applies the answer directly, since it is the user's own word. `find_gaps` treats a gap as answered when
+  a qa/ record has the same entry + field (field groups: dates/start/end, story/description/summary).
+  When both sides record a field, only the field counts. Otherwise it falls back to a loose question
+  match (`similar_questions`: no accents/punctuation/stopwords, Dice >= 0.6 or difflib >= 0.8).
+- `to_resume` tag rule: untagged items are always kept; tagged ones only on overlap with the filter.
+  The filter is the explicit `tags`, else `role_terms(target_role)` ∩ tags used in the vault. That
+  intersection keeps a role from emptying a vault tagged with other words. Ranking uses both sets:
+  shared tag = 2, term in the text = 1. Work stays in date order; bullets, projects and skills are
+  reordered.
 
 ### Skill + agent
 `skills/` and `agents/` are the sources. `.claude/skills/resume-coach` and `.claude/agents` are local
@@ -200,6 +211,9 @@ Resumes are personal data, and real ones have been tested in this repo.
   and dates taken from a real CV have slipped into examples here before.
 - Before every commit, grep the staged diff for any personal details from the session (names, emails,
   phone, employers, clients) and scrub them.
+- The owner's career vault lives in `career/` at the repo root, which is git-ignored. It is a separate
+  private repo synced with `resume-kit career sync`. Never commit it, or anything copied from it, to
+  this public repo.
 
 ## Keeping this file current
 

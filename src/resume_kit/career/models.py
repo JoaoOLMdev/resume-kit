@@ -223,6 +223,7 @@ class Answer(Entry):
     kind: ClassVar[str] = "answer"
 
     question: str = ""
+    field: str = Field("", description="Entry field the answer filled (metrics, story, skills.<name>...)")
     date: str = Field(default_factory=today)
     related: list[str] = Field(default_factory=list)
 

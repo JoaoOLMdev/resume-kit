@@ -1,6 +1,6 @@
 # Career vault workflow
 
-The career vault (default `~/.resume-kit/career/`, or `$RESUME_KIT_HOME/career`) holds every fact about
+The career vault (`career/` in a resume-kit checkout, otherwise `~/.resume-kit/career/`) holds every fact about
 the user's career: things on the resume, things only on LinkedIn, and every answer they gave in an
 interview. Resumes and LinkedIn sections are generated from it. Follow the `guidelines` prompt: never
 invent facts.
@@ -12,11 +12,12 @@ invent facts.
    For any other resume (PDF/DOCX), `parse_resume`, structure `raw_text` into the schema, then
    `career_import` with the `resume` object. Show the user the `conflicts` (vault value vs incoming
    value) and let them pick; save each choice with `career_add_fact`. Never resolve a conflict yourself.
-3. **Find gaps.** Call `career_gaps`. Each gap has a suggested question. Ask the most valuable ones in
+3. **Find gaps.** Call `career_gaps`. Each gap has a suggested question and the `field` that answers it. Ask the most valuable ones in
    small rounds (at most 4 questions, give ranges or options when you can): metrics and stories first,
    then dates and employment type, then skill evidence. Facts that are only on the resume or only on
    LinkedIn are worth one question: "should this also go on the other one?"
-4. **Write every answer back** right away with `career_add_fact`:
+4. **Write every answer back** right away with `career_add_fact`, passing the gap's `entry` and `field`
+   so the gap is closed for good:
    - a number: `field: "metrics"`, `value: {"value": 30, "unit": "%", "context": "fewer support tickets", "verified": true}`
    - a story: `field: "story"` (appended to the entry body: problem, approach, decisions, outcome)
    - a finished bullet: `field: "highlights"`, `value: {"text": "...", "tags": ["backend"]}`
@@ -28,7 +29,10 @@ invent facts.
 5. **Write bullets from the vault.** Mine the entry bodies and metrics for bullets; save the good ones as
    `highlights` with tags (e.g. `backend`, `leadership`) so later resumes can pick them. Run
    `check_bullets` on them first.
-6. **Export and render.** `career_export_resume(target_role=..., tags=[...])` gives a resume object for
-   `score_resume`, `match_job` and `render_resume`. Use `linkedin=True` for LinkedIn sections.
+6. **Export and render.** `career_export_resume(target_role=...)` gives a resume object for
+   `score_resume`, `match_job` and `render_resume`: the role alone selects and orders bullets by their
+   tags; add `tags=[...]` to override the selection. Use `linkedin=True` for LinkedIn sections.
+7. **Sync.** If the vault is a git repo, call `career_sync` at the end. If it reports a conflict, tell
+   the user what to run. Don't resolve it yourself.
 
 The vault is personal data: never copy it into a public repository.

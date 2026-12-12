@@ -21,6 +21,6 @@ build/
 output/*
 !output/README.md
 
-# career vault (personal data) belongs outside the repo; safety net in case one lands here
+# career vault (personal data): its own private git repo (`resume-kit career sync`), never part of this one
 /career/
 /.resume-kit/

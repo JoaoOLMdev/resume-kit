@@ -316,6 +316,16 @@ def career_export_resume(target_role: str | None = None, tags: list[str] | None 
     return career.to_linkedin_sections(v) if linkedin else career.to_resume(v, target_role, tags, lang).model_dump()
 
 
+@mcp.tool()
+def career_sync(message: str | None = None, vault: str | None = None) -> dict:
+    """Commit the vault's changes to its own private git repo, then pull --rebase and push when it has a
+    remote. Never force-pushes; on a conflict it stops and says what the user must run. Set it up once
+    with `resume-kit career init --git --remote <private url>`."""
+    from resume_kit.career.sync import sync
+
+    return sync(vault, message)
+
+
 @mcp.prompt()
 def career_vault() -> str:
     """Workflow: keep every career fact in the vault, ask only about gaps, export resumes from it."""

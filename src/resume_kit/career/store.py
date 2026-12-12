@@ -1,8 +1,11 @@
 """Read and write the vault folder: Markdown files with YAML frontmatter, one per entry.
 
-Layout (default ~/.resume-kit/career, or $RESUME_KIT_HOME/career):
+Layout:
     profile.md  skills.md  experience/  projects/  education/  certifications/  achievements/  qa/
 Files whose name starts with "_" (the templates) are ignored.
+
+Where the vault lives (first match): --vault, $RESUME_KIT_HOME/career, `career/` at the root of a
+resume-kit checkout (git-ignored there; it is its own private repo, see sync.py), ~/.resume-kit/career.
 """
 
 from __future__ import annotations
@@ -29,9 +32,22 @@ STORY_TEMPLATE = "\n## Problem\n\n## Approach\n\n## Decisions\n\n## Outcome\n"
 _TEMPLATE_HEADINGS = {"problem", "approach", "decisions", "outcome", "situation", "task", "action", "result"}
 
 
+def find_checkout(start: Path | None = None) -> Path | None:
+    """The root of the resume-kit checkout containing `start` (default: the current folder)."""
+    start = (start or Path.cwd()).resolve()
+    for parent in [start, *start.parents]:
+        pyproject = parent / "pyproject.toml"
+        if pyproject.is_file() and 'name = "resume-kit"' in pyproject.read_text(encoding="utf-8", errors="ignore"):
+            return parent
+    return None
+
+
 def default_vault_path() -> Path:
     home = os.environ.get("RESUME_KIT_HOME")
-    return (Path(home).expanduser() if home else Path.home() / ".resume-kit") / "career"
+    if home:
+        return Path(home).expanduser() / "career"
+    checkout = find_checkout()
+    return checkout / "career" if checkout else Path.home() / ".resume-kit" / "career"
 
 
 def resolve_vault_path(path: str | Path | None = None) -> Path:
@@ -41,12 +57,12 @@ def resolve_vault_path(path: str | Path | None = None) -> Path:
 
 
 def _refuse_inside_repo(path: Path) -> None:
-    """The resume-kit repository is public: a vault inside it could be committed by accident."""
-    for parent in [path, *path.parents]:
-        pyproject = parent / "pyproject.toml"
-        if pyproject.is_file() and 'name = "resume-kit"' in pyproject.read_text(encoding="utf-8", errors="ignore"):
-            raise ValueError(f"Refusing to use a career vault inside the resume-kit repository ({parent}). "
-                             "Keep it outside, e.g. ~/.resume-kit/career.")
+    """The resume-kit repository is public. Inside a checkout only `career/` (git-ignored) may hold a
+    vault; anywhere else in it the vault could be committed by accident."""
+    checkout = find_checkout(path)
+    if checkout and path != checkout / "career":
+        raise ValueError(f"Refusing to use {path} as a career vault: inside the resume-kit repository only "
+                         f"{checkout / 'career'} is allowed (it is git-ignored).")
 
 
 def slugify(text: str, max_len: int = 40) -> str:
@@ -201,7 +217,8 @@ problem, approach, decisions, outcome. Agents mine it for bullets, so write free
 `visibility`: resume, linkedin, both or private. `sources` and `updated` say where a fact came from.
 Files starting with `_` are templates and are ignored.
 
-This folder is personal data: keep it out of public repositories. It can be its own private git repo.
+This folder is personal data: never commit it to a public repository. It can be its own private git
+repo: `resume-kit career init --git --remote <private-url>`, then `resume-kit career sync`.
 """
 
 _TEMPLATES = {
