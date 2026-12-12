@@ -237,6 +237,12 @@ def score_resume(resume: Resume) -> ScoreReport:
         issues.append(Issue(severity="medium", category="length", location="resume",
                             message=f"Resume is very short ({word_count} words)."))
 
+    # ATS-alignment checks (scoring/ats.py): standard experience form, skills evidence, length
+    from resume_kit.scoring.ats import check_ats
+
+    ats_issues, ats_stats = check_ats(resume, _METRIC)
+    issues.extend(ats_issues)
+
     with_metric = sum(bool(_METRIC.search(t)) for _, t in bullets)
     stats = {
         "word_count": word_count,
@@ -244,6 +250,7 @@ def score_resume(resume: Resume) -> ScoreReport:
         "bullets_with_metrics_pct": round(100 * with_metric / len(bullets), 1) if bullets else 0.0,
         "skill_count": skill_count,
         "roles": len(resume.work),
+        **ats_stats,
     }
     return _report(issues, stats)
 

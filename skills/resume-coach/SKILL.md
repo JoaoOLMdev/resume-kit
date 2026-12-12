@@ -52,6 +52,7 @@ If the user has both a CV and a LinkedIn export (e.g. `Profile.pdf` or a LinkedI
 
 - If the parser returned `resume: null` (any non-LinkedIn file), fill the resume schema from `raw_text` **with the user's exact wording**, then validate. Don't improve anything yet. The "before" score needs to be honest.
 - Score it. Give the user one short status line (score, top 2-3 problems), not a full report. They're mid-interview.
+- Save this first structure as the **baseline** (e.g. `before.json` in the scratch folder). Every later `compare` runs against it.
 
 ### 3. Highlight round: the biggest deliverable per role
 
@@ -76,6 +77,7 @@ Turn the remaining score issues into questions, using `references/question-bank.
 
 Pace it so the user rarely waits for you and you rarely wait for them:
 - After each round of answers, **immediately rewrite the bullets those answers unlock**, run `check_bullets` on them, and show a compact before → after for that batch. Then ask the next round.
+- Titles go in a standard form ATS can match: "Developer Intern" / "Estagiário de Desenvolvimento", not "Developer (intern)". Dates as YYYY-MM, a location per role, and the key skills named in the bullets where they were used (the score flags skills that only appear in the Skills list).
 - When titles, promotions or dates come up, check the **employment type** (internship, apprenticeship, contract, employee). A "promotion" can mean intern → junior, and calling an internship "Analista" is the kind of mismatch a reference check catches. Use the exact title and mark internships ("Desenvolvedor (estágio)" / "Developer (intern)"), or add a line like "Hired as Junior after a 1-year internship".
 - When the user wants to cut a role, check what that costs first: total years of experience, a visible date gap, a summary that would no longer be true. If it costs something, offer "keep one short line" (title, dates, best bullet) against "cut fully" in the next round. ATS scanners count experience from dates, so a cut role can lower the score even when it isn't relevant.
 - Don't ask about things that will be cut anyway (e.g. a "Stack:" bullet that moves to Skills) or about roles older than about 10 years.
@@ -90,13 +92,14 @@ A draft can pass every rule and still read like AI writing: smooth, generic, and
 - Depth questions ask about **what was hard, what the person specifically built or decided, and why it mattered**, not about more numbers. A concrete technical detail beats a padded number: "the cart drawer and product-card components shared by 3 storefronts" says more than "more than 5 components".
 - Run `score` after rewriting. The `style` category (filler phrases, repeated openers) should not get worse.
 - **Depth adds detail; it never removes real numbers.** ATS scanners reward quantified bullets even when a human reader would prefer detail. Keep every real number through the depth rewrite (scale, counts, ranges the user gave), and if a rewrite dropped one, ask for the exact figure rather than leaving it out. Keep bullets to 1-2 lines: depth comes from precise nouns, not longer sentences.
+- After the depth rewrite, run `resume-kit compare before.json draft.json` (or `compare_resumes`). Every entry under "LOST" is a real number that disappeared: put it back, or ask the user if it was wrong. Treat a rising internal score with lost numbers as a regression.
 
 ### 6. Finish
 
 1. Rewrite the headline and summary using everything learned (target role, strongest deliverables and numbers).
 2. If a job description was given, run `match_job`. Ask **one** round on which missing keywords the user genuinely has, and use only those.
-3. Score the final version and show **before → after** (overall and per category).
-4. Publish the final version: `resume-kit render <resume.json>` with no output path (or `render_resume` without `output_path`). This writes the PDF and the resume JSON to `output/<name>/`, a git-ignored folder. Render in the language the user chose; use `--lang` only to override auto-detection. Give the full path of the PDF.
+3. Show **before → after** with `resume-kit compare before.json final.json` (overall, per category, numbers lost/added).
+4. Publish the final version: `resume-kit render <resume.json>` with no output path (or `render_resume` without `output_path`). This writes the PDF and the resume JSON to `output/<name>/`, a git-ignored folder. Render in the language the user chose; use `--lang` only to override auto-detection. Give the full path of the PDF. If it warns that the PDF is too long (limit: 1 page under 10 years of experience, 2 from 10 on), cut older roles to 1-2 bullets and drop repeated points, then publish again. `--template modern` is a second ATS-safe layout if the user wants a different look.
 5. List anything still open: remaining placeholders, and CV/LinkedIn inconsistencies the user should fix on LinkedIn too.
 
 If the user comes back with a new external ATS score (e.g. "JobStep gave it 75"), ask whether the scanner listed specific complaints. Fix those first: they are the most direct signal of what is still missing.

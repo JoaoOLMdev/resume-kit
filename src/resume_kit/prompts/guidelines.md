@@ -28,6 +28,10 @@ Shared rules for every resume-kit workflow.
 ## ATS (applicant tracking systems)
 - Single column, standard headings (Experience, Education, Skills), real text, no tables, images or text boxes.
 - Use the exact wording of key skills from the job description, but only for skills the candidate has.
+- Experience entries in standard form: exact job title as one plain phrase ("Developer Intern", not "Developer (intern)"; keep "intern" when true), company, `YYYY-MM` dates, location.
+- Name key skills inside the bullets where they were used: scanners weigh skills shown in experience above a bare list.
+- Keep real numbers through every rewrite. Check with `compare_resumes` (before vs after).
+- Length: 1 page under 10 years of experience, 2 from there on.
 
 ## Tone
 - Keep the user's voice and language (if the resume is in Portuguese, answer and rewrite in Portuguese).

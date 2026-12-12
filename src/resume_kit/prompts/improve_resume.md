@@ -10,4 +10,5 @@ Follow the resume-kit guidelines (prompt `guidelines`): never invent facts; ask 
 4. **Ask.** Before rewriting, ask what you need: target role, missing metrics for the weakest bullets, anything important that is missing.
 5. **Rewrite.** For each weak bullet, propose 1-2 rewrites (before -> after). Run `check_bullets` on your rewrites and revise any that still have issues. Then the headline and summary.
 6. **Confirm.** Let the user accept or edit the changes, then `score_resume` again and show the improvement.
-7. **Save.** `save_resume` to a `.json` file (the source of truth), then `render_resume` to `html`, `md` or `pdf`.
+7. **Compare.** Save the original structure as `before.json` before rewriting, then run `compare_resumes` (before, after). Put back every real number listed in `lost_numbers`, or confirm with the user that it was wrong. A higher internal score with lost numbers is not an improvement: external ATS scanners drop.
+8. **Save.** `save_resume` to a `.json` file (the source of truth), then `render_resume` to `html`, `md` or `pdf`. If it returns a page-fit warning, cut older roles and repeated bullets and render again.

@@ -119,6 +119,33 @@ report = score_resume(result.resume)
 print(report.summary())
 ```
 
+## ATS alignment, before/after compare and page fit
+
+The score includes checks modelled on external ATS scanners: experience entries in standard form
+(title, company, `YYYY-MM` dates, location, plain titles like "Developer Intern" rather than
+"Developer (intern)"), an Education section, listed skills that also appear in your experience,
+prose-length bullets, and length against career span. `score --json` adds `years_experience`,
+`skills_evidenced_pct`, `avg_bullet_words` and `est_pages` to the stats.
+
+A rewrite can read better and still lose ATS points, usually by dropping real numbers. Compare the
+two versions before trusting the new score:
+
+```bash
+resume-kit compare before.json after.json          # score/category deltas, lost numbers, new issues
+resume-kit compare before.json after.json --json
+resume-kit render me.json --template modern        # second ATS-safe template (single column, real text)
+```
+
+Publishing a PDF counts its pages and warns when it runs past **1 page under 10 years of
+experience, 2 pages from 10 years on** (the common recruiter rule; the file is still written).
+
+| MCP tool | What it does |
+|---|---|
+| `compare_resumes` | Before/after: score and category deltas, numbers that disappeared (with location), issues fixed and new |
+| `check_page_fit` | Page count of a rendered PDF against the 1-or-2-page limit |
+
+`render_resume` appends the page-fit warning to its result when a published PDF is too long.
+
 ## Getting your LinkedIn data
 
 LinkedIn has no public API for full profiles, and resume-kit doesn't scrape. You export your own data:

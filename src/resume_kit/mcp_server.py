@@ -7,6 +7,7 @@ The agent does the reasoning and writing; these tools do parsing, validation, sc
 from __future__ import annotations
 
 import json
+import warnings
 from pathlib import Path
 from typing import Any, Literal
 
@@ -120,12 +121,33 @@ def render_resume(resume: dict[str, Any] | str, output_path: str | None = None,
     Pass `variant` (e.g. the company name) for a version tailored to one job, so the general one is kept."""
     r = _load(resume)
     if output_path is None:
-        return str(render.publish(r, fmt, lang, template, variant=variant))
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always", render.PageFitWarning)
+            saved = str(render.publish(r, fmt, lang, template, variant=variant))
+        return "\n".join([saved, *(f"Warning: {w.message}" for w in caught)])
     out = Path(output_path)
     if fmt == "pdf":
         return str(render.to_pdf(r, out, template, lang).resolve())
     out.write_text(render.to_markdown(r, lang) if fmt == "md" else render.to_html(r, template, lang), encoding="utf-8")
     return str(out.resolve())
+
+
+@mcp.tool()
+def compare_resumes(before: dict[str, Any] | str, after: dict[str, Any] | str) -> dict:
+    """Compare two versions of a resume (objects, JSON strings or .json paths), e.g. before and
+    after a rewrite: score and per-category deltas, numbers that disappeared (with where they were),
+    numbers added, issues fixed and new ones. Put back every real number listed in lost_numbers."""
+    from resume_kit.scoring import compare_resumes as _compare
+
+    report = _compare(_load(before), _load(after))
+    return {"summary": report.summary(), **report.model_dump()}
+
+
+@mcp.tool()
+def check_page_fit(resume: dict[str, Any] | str, pdf_path: str, max_pages: int | None = None) -> dict:
+    """Count the pages of a rendered resume PDF against the limit: 1 page under 10 years of
+    experience, 2 from there on (or `max_pages`). Returns {pages, max_pages, fits, message}."""
+    return render.page_fit(_load(resume), pdf_path, max_pages)
 
 
 @mcp.prompt()
