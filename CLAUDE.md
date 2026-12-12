@@ -166,7 +166,8 @@ shares (conflicts asked as the CV-vs-LinkedIn question, never auto-resolved) -> 
 `career_gaps` returns, reusing its question text -> `career_add_fact` each answer at once, with `entry` +
 `field` -> `career_export_resume(target_role)` -> score/compare/render. Fixes go into the vault, not the
 exported JSON. No vault: offer `career init`, else fall back to the file-only flow. Private answers get
-`visibility: private` (stored in git-ignored `career/private/`). `question-bank.md` section 6 maps each gap
+`visibility: private` (kept in the vault, never exported). The vault (`<repo>/career/`, ignored by the
+public repo) is its own private git repo: sessions that saved answers end with `career_sync`. `question-bank.md` section 6 maps each gap
 kind to its options and its save call; keep it in sync when `career/gaps.py` adds a kind.
 
 ### Job search (`jobs/`)

@@ -29,3 +29,4 @@ The career vault (prompt `career_vault`) holds every fact; tailored resumes are 
    again; show before/after match % and run `compare_resumes` against the first draft so no real number
    was lost.
 8. Render it with `render_resume(..., variant=<company>)` so the general resume is kept.
+9. If answers were saved and the vault is a git repo, finish with `career_sync`.

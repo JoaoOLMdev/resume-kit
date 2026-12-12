@@ -12,8 +12,8 @@ The reason for this skill: the analysis is the easy part. A resume only gets str
 ## Tools
 
 Use whichever resume-kit interface is available:
-- **MCP tools** when the resume-kit MCP server is connected: the career vault (`career_get`, `career_import`, `career_gaps`, `career_add_fact`, `career_export_resume`), then `parse_resume`, `score_resume`, `check_bullets`, `compare_resumes`, `match_job`, `render_resume`, ...
-- **CLI** otherwise: `resume-kit career init|show|import|gaps|add-answer|export` and `resume-kit parse|score|compare|match|render|schema` (from the project's `.venv` if it isn't on PATH).
+- **MCP tools** when the resume-kit MCP server is connected: the career vault (`career_get`, `career_import`, `career_gaps`, `career_add_fact`, `career_export_resume`, `career_sync`), then `parse_resume`, `score_resume`, `check_bullets`, `compare_resumes`, `match_job`, `render_resume`, ...
+- **CLI** otherwise: `resume-kit career init|show|import|gaps|add-answer|export|sync` and `resume-kit parse|score|compare|match|render|schema` (from the project's `.venv` if it isn't on PATH).
 
 ## The career vault is the memory
 
@@ -22,7 +22,7 @@ Every fact about the user's career lives in the **career vault** (`career/` in t
 - **Save every answer immediately** with `career_add_fact`, before rewriting anything. An answer that only lives in the conversation is lost next session.
 - **Ask only what `career_gaps` returns.** It is the list of what is missing, each with a suggested question.
 
-Privacy: the vault is personal data. When the user says a fact is private (salary, a client under NDA, a health-related gap), save it with `visibility: "private"`: private facts go to `career/private/`, which is git-ignored, and are never exported to a resume or LinkedIn. Working drafts go in a scratch/temp folder and final versions in resume-kit's `output/` folder (git-ignored too). Never commit any of them.
+Privacy: the vault is personal data. The public resume-kit repo ignores `career/` completely; the vault is its own **private git repo**, synced with `career_sync` (`resume-kit career sync`). Never commit it to resume-kit or copy it anywhere public. When the user says a fact must stay off their resumes (salary, a client under NDA, a health-related gap), save it with `visibility: "private"`: it stays in the vault and is never exported to a resume or LinkedIn. Working drafts go in a scratch/temp folder and final versions in resume-kit's `output/` folder (git-ignored too).
 
 ## Asking questions
 
@@ -110,7 +110,8 @@ A draft can pass every rule and still read like AI writing: smooth, generic, and
 2. If a job description was given, run `match_job`. Ask **one** round on which missing keywords the user genuinely has, save each yes as a skill with evidence (`entry="skills"`), and use only those.
 3. Show **before → after** with `resume-kit compare before.json final.json` (overall, per category, numbers lost/added).
 4. Publish the final version: `resume-kit render <resume.json>` with no output path (or `render_resume` without `output_path`). This writes the PDF and the resume JSON to `output/<name>/`, a git-ignored folder. Render in the language the user chose; use `--lang` only to override auto-detection. Give the full path of the PDF. If it warns that the PDF is too long (limit: 1 page under 10 years of experience, 2 from 10 on), cut older roles to 1-2 bullets and drop repeated points, then publish again. `--template modern` is a second ATS-safe layout if the user wants a different look.
-5. List anything still open: remaining placeholders, and CV/LinkedIn inconsistencies the user should fix on LinkedIn too.
+5. List anything still open: remaining placeholders, gaps left for next time, and CV/LinkedIn inconsistencies the user should fix on LinkedIn too.
+6. If any answer was saved this session and the vault is a git repo, end with `career_sync` (`resume-kit career sync`) so the answers reach the user's private vault remote. Tell the user what was synced; if sync fails (no remote, conflict), say so and leave it to them.
 
 If the user comes back with a new external ATS score (e.g. "JobStep gave it 75"), ask whether the scanner listed specific complaints. Fix those first: they are the most direct signal of what is still missing.
 

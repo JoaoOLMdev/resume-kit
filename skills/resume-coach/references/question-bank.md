@@ -123,9 +123,10 @@ user's words>, entry=<gap.entry>, field=..., value=...)`. A "Don't know / skip" 
 | `profile` | Headline/summary drafts as options; target roles as guesses (multiSelect) | `entry="profile"`, `field="headline"` / `"summary"` / `"target_roles"` |
 | import conflict | Section 3: `<vault value>` / `<incoming value>` / `Both partly - I'll explain` | `field=<the conflicting field>`, `value=<the chosen value>` |
 
-When the user says an answer is private (salary, a client under NDA, a personal reason for a gap),
-save it with `visibility: "private"` (`field="visibility"` on the entry, or inside a `highlights`
-value). Private facts live in `career/private/`, which is git-ignored, and never reach an export.
+When the user says an answer must stay off their resumes (salary, a client under NDA, a personal
+reason for a gap), save it with `visibility: "private"` (`field="visibility"` on the entry, or inside a
+`highlights` value). It stays in the vault (a private git repo, never part of resume-kit) and never
+reaches an export.
 
 Example round built from gaps (fictional):
 

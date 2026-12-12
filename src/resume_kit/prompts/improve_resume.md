@@ -29,3 +29,5 @@ and export the resume from it.
    internal score with lost numbers is not an improvement: external ATS scanners drop.
 9. **Render.** `render_resume` without `output_path` publishes to `output/<name>/`. If it returns a
    page-fit warning, cut older roles and repeated bullets and render again.
+10. **Sync.** If answers were saved and the vault is a git repo, finish with `career_sync` so they reach
+   the user's private vault remote. The vault is never committed to the resume-kit repo.
