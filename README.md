@@ -68,6 +68,8 @@ Then just ask:
 | `check_bullets` | Checks proposed bullet rewrites |
 | `match_job` | Match % plus matched and missing keywords for a job description |
 | `save_resume` / `render_resume` | Save JSON; export HTML, Markdown or PDF (ATS-safe template) |
+| `score_linkedin` | LinkedIn profile score per section (headline, About, experience, skills, keywords...) against LinkedIn's limits, with hints and questions to ask you |
+| `draft_linkedin_sections` | Drafts LinkedIn sections from a resume: headline candidates, an About skeleton, skills and top skills |
 
 ### Prompts
 
@@ -145,6 +147,32 @@ experience, 2 pages from 10 years on** (the common recruiter rule; the file is s
 | `check_page_fit` | Page count of a rendered PDF against the 1-or-2-page limit |
 
 `render_resume` appends the page-fit warning to its result when a published PDF is too long.
+
+## LinkedIn profile optimizer
+
+Scores a LinkedIn profile section by section, using LinkedIn's limits (headline 220 chars, About 2,600
+with ~300 visible before "see more", 2,000 per role description, up to 100 skills and 5 top skills).
+It checks for a headline that's more than "Title at Company", a hook in the visible part of About,
+first-person voice, keyword coverage for a target role or job ads, roles without descriptions, skills
+your experience mentions but your Skills list doesn't, a default profile URL, and generic filler.
+Anything the export doesn't include (Featured, Open to Work, the custom URL in a ZIP) comes back as a
+question for you instead of a penalty.
+
+```bash
+resume-kit linkedin score Profile.pdf --role "Data Engineer" --job job1.txt --job job2.txt
+resume-kit linkedin score linkedin-export.zip --json      # also accepts a profile or resume JSON
+resume-kit linkedin draft me.json --role "Data Engineer"  # headline candidates, About skeleton, skills
+```
+
+```python
+from resume_kit.linkedin import load_profile, score_linkedin, linkedin_from_resume
+
+report = score_linkedin(load_profile("Profile.pdf"), target_role="Data Engineer")
+print(report.summary(), report.section_scores)
+```
+
+The `optimize_linkedin` prompt is the agent workflow: score, ask you a few questions, rewrite each
+section, then score again.
 
 ## Getting your LinkedIn data
 
