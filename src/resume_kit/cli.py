@@ -8,6 +8,7 @@ from pathlib import Path
 import typer
 
 from resume_kit import render
+from resume_kit.career.cli import app as career_app
 from resume_kit.matching import match_job
 from resume_kit.parsers import parse_file
 from resume_kit.prompts import list_prompts, load_prompt
@@ -15,6 +16,7 @@ from resume_kit.schema import Resume, json_schema
 from resume_kit.scoring import score_resume, score_text
 
 app = typer.Typer(help="Parse, score and improve resumes and LinkedIn profiles.", no_args_is_help=True)
+app.add_typer(career_app, name="career")
 
 
 def _load_resume(path: Path) -> tuple[Resume | None, str]:

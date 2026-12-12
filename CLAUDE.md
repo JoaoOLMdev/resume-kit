@@ -26,6 +26,7 @@ python -m venv .venv && .venv/Scripts/python -m pip install -e ".[mcp,dev]"   # 
 .venv/Scripts/resume-kit render tailored.json --variant acme      # job-tailored copy, keeps the general one
 .venv/Scripts/resume-kit match resume.json job.txt
 .venv/Scripts/resume-kit-mcp                                  # MCP server (stdio)
+.venv/Scripts/resume-kit career init|import <file>|show|gaps|export|add-answer   # career vault (--vault DIR)
 ```
 
 Set `PYTHONIOENCODING=utf-8` when running the CLI in Git Bash, or Portuguese text prints garbled.
@@ -39,6 +40,7 @@ src/resume_kit/
   scoring/         rules.py (checks + score), wordlists.py (multilingual word lists)
   matching.py      job description -> keywords -> matched/missing
   render.py        HTML/Markdown/PDF, localization, publish() to output/
+  career/          career vault: models, store (Markdown+YAML I/O), importer, export (+add_fact), gaps, cli
   templates/       Jinja2 HTML templates (classic.html.j2)
   prompts/         markdown workflows the agent follows (shipped as package data)
   mcp_server.py    MCP tools + prompts wrapping the above
@@ -99,6 +101,25 @@ plus `resume-<lang>[-<variant>].json` (the source of truth to edit and re-render
 single column, real text, no tables or images. URLs and emails render as clickable links through the `href` filter (adds `https://` or `mailto:`).
 `h2` has `break-after: avoid` so a heading never ends a
 page alone. Check that a real resume still fits **one page** after changing spacing.
+
+### Career vault (`career/`)
+The source of truth for all career facts, stored **outside the repo** (`~/.resume-kit/career`,
+`$RESUME_KIT_HOME/career`, or `--vault`). `resolve_vault_path` refuses any folder inside a checkout whose
+pyproject is resume-kit, and `/career/` + `/.resume-kit/` are git-ignored at the root as a safety net
+(an unanchored `career/` pattern would ignore `src/resume_kit/career/`).
+- One `.md` per entry: YAML frontmatter = facts, body = story. Entry id = path without `.md`
+  (`experience/2021-03-acme-dev`). Files starting with `_` are templates and are skipped.
+- Round trip: `load_entry` keeps the raw text and the loaded frontmatter; `dump_entry` returns the raw
+  text unchanged unless the frontmatter dict or body changed, so user comments/CRLF/spacing survive.
+  Always read/write bytes (Windows `write_text` turns `\n` into `\r\n`). YAML turns `2021-03-01` into a
+  date and `2021` into an int: `_Base._clean` converts them back to strings.
+- Import never overwrites a non-empty field: a different value becomes a `Conflict`. Dates at different
+  precision (`2021-03` vs `2021-03-01`) and company suffixes (`Acme Ltd` vs `Acme`) are not conflicts.
+  Experience match = same company (`_company_key`, fuzzy) + overlapping dates, or similar title when
+  dates are missing. Bullets/links/languages/skills are unioned.
+- `add_fact` always writes a `qa/` entry (so `find_gaps` skips answered questions) and applies the
+  answer directly, since it is the user's own word. `to_resume` tag rule: untagged items always kept,
+  tagged ones only on overlap, matching bullets first.
 
 ### Skill + agent
 `skills/` and `agents/` are the sources. `.claude/skills/resume-coach` and `.claude/agents` are local
