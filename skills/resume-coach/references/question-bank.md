@@ -4,7 +4,7 @@ Templates for AskUserQuestion. Adapt the wording to the bullet and the user's la
 each question self-contained (role + a few words of the bullet). Headers must be at most 12 characters.
 "Other" is added automatically, so never include it; always include a skip option.
 
-Contents: 1. Intake - 1b. Biggest deliverable - 2. Metrics by bullet type - 3. Consistency - 4. Job keywords - 5. Example round
+Contents: 1. Intake - 1b. Biggest deliverable - 2. Metrics by bullet type - 3. Consistency - 4. Job keywords - 5. Example round - 6. Career gaps: question and save call per gap kind
 
 ## 1. Intake (round 1, asked while parsing)
 
@@ -102,3 +102,40 @@ Q4 [Start date] Your CV says Developer since Mar 2022; LinkedIn says Content Aut
 ```
 
 Why it works: 4 questions, each self-contained, one click each, most recent role first, and a consistency check mixed in.
+
+## 6. Career gaps: question and save call per gap kind
+
+Ask only what `career_gaps` returns. Start from its `question` text (translate it, name the role, add
+options), and save the answer at once with `career_add_fact(question=<what you asked>, answer=<the
+user's words>, entry=<gap.entry>, field=..., value=...)`. A "Don't know / skip" is saved too, without
+`field`, so the gap isn't asked again. Entry ids below are fictional.
+
+| Gap kind | Options to offer | Save with |
+|---|---|---|
+| `metrics` | The best-fitting metric for that role from section 2, as ranges | `field="metrics"`, `value={"value": "6-20", "unit": "services", "context": "services moved to Kubernetes", "verified": true}` |
+| `unverified_metrics` | `Yes, correct` / `Roughly, but the real number is...` / `Remove it` | `field="metrics"` with `verified: true`, or the corrected value |
+| `story` | Section 1b: 2-3 deliverable candidates + "None of these stand out"; follow-ups next round | `field="story"` (the answer is appended to the entry body) |
+| `highlights` (no question) | Same as `story`, then write the bullet with the answer | `field="highlights"`, `value={"text": "...", "tags": ["backend"]}` after `check_bullets` |
+| `dates` | Section 3: the dates you have from CV/LinkedIn as options, or month/year ranges | `field="start"` / `"end"` as `YYYY-MM`; `field="current"`, `value=true` for the current job |
+| `employment_type` | `Full-time` / `Contract / freelance` / `Internship` / `Part-time` | `field="employment_type"`, `value="internship"` |
+| `skill_evidence` | The 2-3 roles or projects where the skill plausibly fits (multiSelect) + "Not really used" | `entry="skills"`, `value={"name": "Terraform", "evidence": ["experience/2022-01-example-co-devops"]}` |
+| `only_resume` / `only_linkedin` (no question) | "<Role> is on your CV but not on LinkedIn. Add it there too?" `Yes, add it` / `No, keep it off` | `field="visibility"`, `value="both"`, or `"resume"` / `"linkedin"` to keep it on one side |
+| `profile` | Headline/summary drafts as options; target roles as guesses (multiSelect) | `entry="profile"`, `field="headline"` / `"summary"` / `"target_roles"` |
+| import conflict | Section 3: `<vault value>` / `<incoming value>` / `Both partly - I'll explain` | `field=<the conflicting field>`, `value=<the chosen value>` |
+
+When the user says an answer is private (salary, a client under NDA, a personal reason for a gap),
+save it with `visibility: "private"` (`field="visibility"` on the entry, or inside a `highlights`
+value). Private facts live in `career/private/`, which is git-ignored, and never reach an export.
+
+Example round built from gaps (fictional):
+
+```
+Q1 [Deploys]   At Northwind Labs (Platform Engineer), what changed because of your work?
+               Fewer failed deploys | Faster releases | Lower cloud cost | Don't know
+Q2 [Top: NWL]  What was your biggest deliverable at Northwind Labs?
+               The Kubernetes migration | The internal deploy CLI | None of these stand out
+Q3 [Type]      Was Junior Developer at Pinecrest Media full-time, contract or an internship?
+               Full-time | Contract / freelance | Internship | Part-time
+Q4 [Terraform] Where did you use Terraform?
+               Northwind Labs | Pinecrest Media | Not really used
+```

@@ -161,6 +161,13 @@ Subagent definitions load at session start: a new or renamed agent isn't availab
 session. The skill's question rules (≤4 per round, ranges as options, no dependent questions in the
 same round, ranges written honestly and never shrunk, check employment type) each came from a real
 test. Keep them unless a new test disproves them.
+The coach and the reviewer run on the career vault: `career_get` first -> `career_import` what the user
+shares (conflicts asked as the CV-vs-LinkedIn question, never auto-resolved) -> ask **only** what
+`career_gaps` returns, reusing its question text -> `career_add_fact` each answer at once, with `entry` +
+`field` -> `career_export_resume(target_role)` -> score/compare/render. Fixes go into the vault, not the
+exported JSON. No vault: offer `career init`, else fall back to the file-only flow. Private answers get
+`visibility: private` (stored in git-ignored `career/private/`). `question-bank.md` section 6 maps each gap
+kind to its options and its save call; keep it in sync when `career/gaps.py` adds a kind.
 
 ### Job search (`jobs/`)
 `resume-kit jobs search|rank|save`, MCP `search_jobs`/`rank_jobs`/`save_job_description`, prompt `find_jobs`.
