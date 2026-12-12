@@ -1,0 +1,20 @@
+{
+  "data": [
+    {"slug": "python-developer-berlin-201", "company_name": "Kiwi Data GmbH",
+     "title": "Python Developer (m/w/d)",
+     "description": "<p>Python, FastAPI and Docker. You will own our REST APIs.</p>",
+     "remote": false, "url": "https://www.arbeitnow.com/jobs/companies/kiwi-data/python-developer-berlin-201",
+     "tags": ["Software Development"], "job_types": ["full time"], "location": "Berlin", "created_at": 1763805600},
+    {"slug": "backend-engineer-202", "company_name": "Quokka Labs",
+     "title": "Backend Engineer (Python)",
+     "description": "<p>Duplicate of the Remotive posting: Python, Django.</p>",
+     "remote": true, "url": "https://www.arbeitnow.com/jobs/companies/quokka-labs/backend-engineer-202",
+     "tags": [], "job_types": [], "location": "Remote", "created_at": 1763805600},
+    {"slug": "sales-manager-203", "company_name": "Otter Retail AG", "title": "Sales Manager",
+     "description": "<p>CRM and B2B sales.</p>", "remote": false,
+     "url": "https://www.arbeitnow.com/jobs/companies/otter-retail/sales-manager-203",
+     "tags": ["Sales"], "job_types": ["full time"], "location": "Munich", "created_at": 1763719200}
+  ],
+  "links": {"first": "https://www.arbeitnow.com/api/job-board-api?page=1", "next": null},
+  "meta": {"current_page": 1, "per_page": 300}
+}

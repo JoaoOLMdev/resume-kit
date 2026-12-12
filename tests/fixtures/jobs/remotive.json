@@ -1,0 +1,17 @@
+{
+  "0-legal-notice": "Fictional fixture for resume-kit tests.",
+  "job-count": 2,
+  "jobs": [
+    {"id": 101, "url": "https://remotive.com/remote-jobs/software-dev/backend-engineer-101",
+     "title": "Backend Engineer (Python)", "company_name": "Quokka Labs", "company_logo": "",
+     "category": "Software Development", "tags": ["python", "django", "postgresql"],
+     "job_type": "full_time", "publication_date": "2026-11-20T10:00:00",
+     "candidate_required_location": "Worldwide", "salary": "$90k - $110k",
+     "description": "<p>We build <strong>Python</strong> APIs with Django and PostgreSQL.</p><ul><li>Docker and AWS</li><li>Kafka a plus</li></ul>"},
+    {"id": 102, "url": "https://remotive.com/remote-jobs/design/product-designer-102",
+     "title": "Product Designer", "company_name": "Lumen Pixel", "company_logo": "",
+     "category": "Design", "tags": ["figma"], "job_type": "contract",
+     "publication_date": "2026-11-18T09:00:00", "candidate_required_location": "Europe only",
+     "salary": "", "description": "<p>Figma, design systems and user research. Python scripting is a bonus.</p>"}
+  ]
+}

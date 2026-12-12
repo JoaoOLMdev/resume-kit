@@ -114,5 +114,96 @@ def prompt(name: str = typer.Argument(None, help="Prompt name; omit to list them
         typer.echo(load_prompt(name))
 
 
+# --- jobs: search free public job APIs and rank them against a resume -------------------------
+
+jobs_app = typer.Typer(help="Search public job APIs (no key) and rank jobs against a resume.",
+                       no_args_is_help=True)
+app.add_typer(jobs_app, name="jobs")
+
+
+def _remote_flag(remote: bool, onsite: bool) -> bool | None:
+    return True if remote else False if onsite else None
+
+
+@jobs_app.command("search")
+def jobs_search(
+    query: str = typer.Argument("", help="Words that must appear in the job, e.g. 'python backend'"),
+    location: str = typer.Option("", help="Keep jobs in this place (remote 'Worldwide' jobs pass)"),
+    remote: bool = typer.Option(False, "--remote", help="Only remote jobs"),
+    onsite: bool = typer.Option(False, "--onsite", help="Only non-remote jobs"),
+    source: list[str] = typer.Option(None, "--source", help="remotive, arbeitnow, greenhouse, lever (repeatable)"),
+    company: list[str] = typer.Option(None, "--company", help="Greenhouse/Lever board slug, or greenhouse:<slug> / lever:<slug> (repeatable)"),
+    limit: int = typer.Option(30, help="Maximum jobs"),
+    out: Path = typer.Option(None, "--json", help="Save the jobs here (input for 'jobs rank')"),
+):
+    """Search Remotive, Arbeitnow and public Greenhouse/Lever boards."""
+    from resume_kit.jobs import search_jobs
+
+    try:
+        result = search_jobs(query, location, _remote_flag(remote, onsite), source or None,
+                             company or None, limit)
+    except ValueError as e:
+        raise typer.BadParameter(str(e)) from e
+    for w in result.warnings:
+        typer.echo(f"warning: {w}", err=True)
+    for n, j in enumerate(result.jobs):
+        where = j.location + (" (remote)" if j.remote and "remote" not in j.location.lower() else "")
+        typer.echo(f"[{n}] {j.title} - {j.company} - {where} [{j.source} {j.posted}]\n    {j.url}")
+    if out:
+        out.write_text(result.model_dump_json(indent=2), encoding="utf-8")
+        typer.echo(f"Saved {len(result.jobs)} jobs to {out}")
+    elif not result.jobs:
+        typer.echo("No jobs found.")
+
+
+@jobs_app.command("rank")
+def jobs_rank(
+    resume_path: Path = typer.Argument(..., help="Resume (.json, or any file 'parse' reads)"),
+    jobs_path: Path = typer.Argument(..., help="Jobs JSON saved by 'jobs search --json'"),
+    title: str = typer.Option("", help="Target title; defaults to the resume headline"),
+    location: str = typer.Option("", help="Drop jobs outside this place"),
+    remote: bool = typer.Option(False, "--remote", help="Only remote jobs"),
+    onsite: bool = typer.Option(False, "--onsite", help="Only non-remote jobs"),
+    top: int = typer.Option(10, help="How many to show"),
+    out: Path = typer.Option(None, "--json", help="Save the ranking here"),
+):
+    """Rank saved jobs by how well the resume covers each job's keywords."""
+    from resume_kit.jobs import load_jobs, rank_jobs
+
+    resume, text = _load_resume(resume_path)
+    jobs = load_jobs(json.loads(jobs_path.read_text(encoding="utf-8")))
+    ranked = rank_jobs(resume or text, jobs, title, location, _remote_flag(remote, onsite), top)
+    for n, r in enumerate(ranked):
+        typer.echo(f"[{n}] {r.score:5.1f}  {r.job.title} - {r.job.company} ({r.job.source})\n    {r.job.url}")
+        for reason in r.reasons:
+            typer.echo(f"    - {reason}")
+    if out:
+        out.write_text(json.dumps([r.model_dump() for r in ranked], indent=2, ensure_ascii=False),
+                       encoding="utf-8")
+        typer.echo(f"Saved {out}")
+
+
+@jobs_app.command("save")
+def jobs_save(
+    jobs_path: Path = typer.Argument(..., help="Jobs or ranking JSON"),
+    which: str = typer.Argument(..., help="Index shown by search/rank, or the job id"),
+    output: Path = typer.Option(None, "-o", help="Text file; default job-<company>.txt"),
+):
+    """Save one job's description as text, for 'resume-kit match' or a tailored 'render --variant'."""
+    import re
+
+    from resume_kit.jobs import load_jobs, save_job_description
+
+    jobs = load_jobs(json.loads(jobs_path.read_text(encoding="utf-8")))
+    found = [j for j in jobs if j.id == which]
+    if not found and which.isdigit() and int(which) < len(jobs):
+        found = [jobs[int(which)]]
+    if not found:
+        raise typer.BadParameter(f"no job '{which}' in {jobs_path}")
+    job = found[0]
+    slug = re.sub(r"[^a-z0-9]+", "-", job.company.lower()).strip("-") or "job"
+    typer.echo(f"Saved {save_job_description(job, output or Path(f'job-{slug}.txt'))}")
+
+
 if __name__ == "__main__":
     app()
