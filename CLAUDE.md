@@ -187,7 +187,12 @@ auto-resolves. Two machines editing adjacent lines of one file (e.g. profile.md)
   The filter is the explicit `tags`, else `role_terms(target_role)` ∩ tags used in the vault. That
   intersection keeps a role from emptying a vault tagged with other words. Ranking uses both sets:
   shared tag = 2, term in the text = 1. Work stays in date order; bullets, projects and skills are
-  reordered.
+  reordered. Because a shared tag ranks first, a bullet tagged for one variant jumps above the
+  untagged ones: tag bullets shared by two variants with both tags to keep the file order.
+- `profile.variants.<tag>` (`ProfileVariant`: headline, summary, skills as category -> names) is how a
+  tailored resume gets its own headline/summary/skill section; `skills.md` items have no tags. The
+  first explicit tag with a variant wins, else a role-implied one (variant keys count as vault tags).
+  Empty fields fall back. `Profile.frontmatter` drops an empty `variants` so old profiles stay unchanged.
 
 ### Skill + agent
 `skills/` and `agents/` are the sources. `.claude/skills/resume-coach` and `.claude/agents` are local

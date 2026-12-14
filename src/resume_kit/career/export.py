@@ -108,6 +108,7 @@ def _visible(entries: list[Entry], vis: set[str], tags: set[str] | None) -> list
 
 def _vault_tags(vault: Vault) -> set[str]:
     tags = {t.lower() for e in vault.entries.values() for t in e.tags}
+    tags |= {t.lower() for t in vault.profile.variants}
     for e in vault.entries.values():
         for h in getattr(e, "highlights", []):
             tags |= {t.lower() for t in h.tags}
@@ -121,17 +122,21 @@ def to_resume(vault: Vault, target_role: str | None = None, tags: list[str] | No
     Selection: untagged entries and bullets are always kept; tagged ones only when they share a tag
     with the filter. The filter is `tags` when given, otherwise the tags implied by `target_role`
     (`role_terms`) that the vault actually uses. Bullets, projects and skills are then ordered by
-    relevance to both (shared tags, tech and words). `target_role` also becomes the headline;
-    `lang` keeps bullets with that `lang` or none.
+    relevance to both (shared tags, tech and words). `lang` keeps bullets with that `lang` or none.
+    A profile variant (`variants.<tag>` in profile.md) whose tag is in the filter replaces the
+    headline, summary and skill section; the first explicit tag with a variant wins.
+    `target_role` becomes the headline unless that variant has one.
     """
     explicit = {t.lower() for t in tags} if tags else set()
     implied = role_terms(target_role) if target_role else set()
     tagset = explicit or (implied & _vault_tags(vault)) or None
     rank = explicit | implied
     p = vault.profile
+    variant = p.variant(list(tags) if tags else sorted(tagset or ()))
     basics = rs.Basics(
-        name=p.name, label=target_role or p.headline, email=p.email, phone=p.phone, url=p.url,
-        summary=p.summary, location=rs.Location(city=p.location),
+        name=p.name, label=(variant and variant.headline) or target_role or p.headline,
+        email=p.email, phone=p.phone, url=p.url,
+        summary=(variant and variant.summary) or p.summary, location=rs.Location(city=p.location),
         profiles=[rs.Profile(network=link.network, url=link.url) for link in p.links],
     )
     work = [rs.Work(name=e.company, position=e.title, location=e.location, startDate=e.start,
@@ -149,9 +154,12 @@ def to_resume(vault: Vault, target_role: str | None = None, tags: list[str] | No
     certs = [rs.Certificate(name=e.name, issuer=e.issuer, date=e.date)
              for e in sorted(_visible(vault.of_type(Certification), _RESUME, tagset),
                              key=lambda e: e.date, reverse=True)]
-    skills = _skills(vault.skills.skills, _RESUME)
-    if rank:
-        skills.sort(key=lambda s: -_hits(rank, [s.name, *s.keywords]))
+    if variant and variant.skills:  # the variant's own section, in the user's order
+        skills = [rs.Skill(name=c, keywords=list(names)) for c, names in variant.skills.items()]
+    else:
+        skills = _skills(vault.skills.skills, _RESUME)
+        if rank:
+            skills.sort(key=lambda s: -_hits(rank, [s.name, *s.keywords]))
     return rs.Resume(basics=basics, work=work, projects=projects, education=education, certificates=certs,
                      skills=skills,
                      languages=[rs.Language(language=x.language, fluency=x.fluency) for x in p.languages])
