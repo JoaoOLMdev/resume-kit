@@ -207,7 +207,8 @@ _README = """# Career vault
 Every fact about your career, in one place. Resumes and LinkedIn sections are generated from here
 (`resume-kit career export`), and new facts from parsing or interviews are saved back here.
 
-- `profile.md`: name, contacts, links, languages, target roles, summary.
+- `profile.md`: name, contacts, links, languages, target roles, summary, and `variants`: per-tag
+  headline, summary and skill section for tailored resumes (`career export --tags <tag>`).
 - `skills.md`: skill -> level, years, evidence (ids of entries that prove it).
 - `experience/`, `projects/`, `education/`, `certifications/`, `achievements/`: one file per entry.
 - `qa/`: questions you already answered, so no agent asks them twice.

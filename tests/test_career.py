@@ -21,7 +21,7 @@ from resume_kit.career import (
 )
 from resume_kit.career.export import role_terms
 from resume_kit.career.gaps import similar_questions
-from resume_kit.career.models import Experience, Highlight, Project
+from resume_kit.career.models import Experience, Highlight, ProfileVariant, Project
 from resume_kit.parsers.base import ParseResult
 from resume_kit.schema import Basics, Education, Resume, Skill, Work
 
@@ -279,6 +279,37 @@ def test_target_role_selects_and_orders(vault):
     # a role whose terms match no tag in the vault filters nothing
     r = to_resume(vault, target_role="Product Designer")
     assert len(r.work[0].highlights) == 4
+
+
+def test_profile_variant_overrides_headline_summary_and_skills(vault):
+    import_resume(vault, _resume(), ref="cv.json")
+    p = vault.profile
+    p.headline, p.summary = "Backend Engineer", "General summary."
+    p.variants = {"Go": ProfileVariant(headline="Go Backend Engineer", summary="Go summary.",
+                                       skills={"Backend": ["Go", "gRPC"], "Data": ["PostgreSQL"]}),
+                  "data": ProfileVariant(summary="Data summary.")}
+    vault.save()
+    reloaded = Vault.load(vault.root)
+    assert "variants:" in (vault.root / "profile.md").read_text(encoding="utf-8")
+    assert reloaded.profile.variants["Go"].skills["Backend"] == ["Go", "gRPC"]
+
+    r = to_resume(reloaded, tags=["go"])  # tag match is case-insensitive
+    assert (r.basics.label, r.basics.summary) == ("Go Backend Engineer", "Go summary.")
+    assert [(s.name, s.keywords) for s in r.skills] == [("Backend", ["Go", "gRPC"]), ("Data", ["PostgreSQL"])]
+    # empty variant fields fall back; an explicit role wins over the profile headline only
+    r = to_resume(reloaded, target_role="Data Engineer", tags=["data"])
+    assert (r.basics.label, r.basics.summary) == ("Data Engineer", "Data summary.")
+    assert r.skills[0].keywords == ["Python", "Redis"]  # no variant skills: skills.md
+    # a role that implies a variant's tag picks it; no tag or other tags: the general profile
+    assert to_resume(reloaded, target_role="Go Developer").basics.summary == "Go summary."
+    assert to_resume(reloaded, tags=["general"]).basics.summary == "General summary."
+    assert to_resume(reloaded).basics.label == "Backend Engineer"
+
+
+def test_profile_without_variants_writes_no_key(vault):
+    vault.profile.summary = "Changed."
+    vault.save()
+    assert "variants" not in (vault.root / "profile.md").read_text(encoding="utf-8")
 
 
 def _git_env(monkeypatch):

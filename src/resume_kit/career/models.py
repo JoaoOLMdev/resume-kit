@@ -137,6 +137,15 @@ def _compact_highlight(h: dict) -> Any:
     return h["text"] if all(default.get(k) == v for k, v in rest.items()) else h
 
 
+class ProfileVariant(_Base):
+    """Headline, summary and skill section of one tailored resume, selected by its tag on export.
+    Empty fields fall back to the profile and skills.md."""
+
+    headline: str = ""
+    summary: str = ""
+    skills: dict[str, list[str]] = Field(default_factory=dict, description="Category -> skill names, in order")
+
+
 class Profile(Entry):
     folder: ClassVar[str] = ""
     kind: ClassVar[str] = "profile"
@@ -151,6 +160,19 @@ class Profile(Entry):
     languages: list[Language] = Field(default_factory=list)
     target_roles: list[str] = Field(default_factory=list)
     summary: str = Field("", description="Resume/LinkedIn summary; the body holds longer notes")
+    variants: dict[str, ProfileVariant] = Field(default_factory=dict,
+                                                description="Tag -> tailored headline/summary/skills")
+
+    def frontmatter(self) -> dict:
+        data = super().frontmatter()
+        if not data.get("variants"):  # keep profiles without variants free of an empty key
+            data.pop("variants", None)
+        return data
+
+    def variant(self, tags: list[str]) -> ProfileVariant | None:
+        """The variant of the first tag that has one."""
+        by_tag = {k.lower(): v for k, v in self.variants.items()}
+        return next((by_tag[t.lower()] for t in tags if t.lower() in by_tag), None)
 
 
 class Experience(Entry):

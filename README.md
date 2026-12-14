@@ -256,7 +256,23 @@ different value is listed as a conflict for you to resolve.
 
 `--role` picks content on its own. It derives tags from the role ("Backend Engineer" -> backend, api,
 sql...). Then it keeps untagged entries and bullets, drops bullets tagged for other targets, and puts
-the best matches first. Answers saved with `add-answer` record the field they fill, so `gaps` stops
+the best matches first.
+
+A tailored resume can have its own headline, summary and skill section. Put them under `variants` in
+`profile.md`, keyed by the tag you export with:
+
+```yaml
+variants:
+  go:
+    headline: Go Backend Engineer
+    summary: Backend engineer writing Go services for ...
+    skills:
+      Backend: [Go, gRPC, PostgreSQL]
+      Tools: [Docker, GitHub Actions]
+```
+
+`resume-kit career export --tags go` (or a role that implies the tag) then uses them; empty fields
+fall back to the profile and `skills.md`. Answers saved with `add-answer` record the field they fill, so `gaps` stops
 asking about it even if the next agent words the question differently.
 
 MCP tools: `career_get`, `career_import`, `career_add_fact`, `career_gaps`, `career_export_resume`,
